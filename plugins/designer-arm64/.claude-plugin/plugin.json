@@ -1,0 +1,7 @@
+{
+  "name": "designer-arm64",
+  "version": "1.0.0",
+  "description": "Converts an x86_64 OpenText (NetIQ) Designer for Identity Manager installation on macOS into a native arm64 copy, including FormBuilder.",
+  "author": { "name": "IS4IT GmbH" },
+  "license": "MIT"
+}

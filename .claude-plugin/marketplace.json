@@ -1,0 +1,14 @@
+{
+  "name": "designer-arm64",
+  "description": "Run OpenText (NetIQ) Designer for Identity Manager natively on Apple Silicon.",
+  "owner": {
+    "name": "IS4IT GmbH"
+  },
+  "plugins": [
+    {
+      "name": "designer-arm64",
+      "source": "./plugins/designer-arm64",
+      "description": "Converts an x86_64 Designer installation on macOS into a native arm64 copy, including FormBuilder."
+    }
+  ]
+}

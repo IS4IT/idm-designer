@@ -1,0 +1,131 @@
+---
+name: netiq-designer-arm64
+description: >
+  Run OpenText (NetIQ) Designer for Identity Manager natively on Apple Silicon
+  (arm64), without Rosetta and without a VM, including FormBuilder. Use when the
+  user wants to start Designer on an M-series Mac, asks what happens to Designer
+  when macOS drops Rosetta / x86 apps (macOS 28), starts Designer with an arm64
+  JRE and gets SWT or UnsatisfiedLinkError failures, FormBuilder doesn't start on
+  the Mac, or wants to rebuild an existing arm64 copy after a Designer patch.
+version: 1.0.0
+---
+
+# Designer natively on Apple Silicon (arm64)
+
+Designer is an Eclipse 4.4 RCP application (2014) with an x86_64 JRE (Java 8). On
+macOS it runs only through Rosetta, and macOS 28 no longer supports x86 apps.
+`scripts/convert.sh` builds a native arm64 copy from the x86 installation.
+
+## Usage and licensing notes
+
+- This conversion is not supported by OpenText. Use it at your own risk and
+  without warranty; keep the x86 installation as a fallback.
+- You need a valid license for Designer / Identity Manager. The script works only
+  on your own licensed installation and leaves it unchanged; it contains and
+  distributes no OpenText software.
+- **Do not redistribute** the converted installation (not as a zip, not via
+  shares): it contains OpenText software. Everyone builds their own copy.
+- The open source components (Azul Zulu, Eclipse SWT, Electron) are downloaded
+  directly from their publishers and are subject to their licenses.
+- OpenText, NetIQ, Micro Focus, Identity Manager and Designer are trademarks of
+  their respective owners.
+
+## Versions used
+
+`convert.sh` has been used with Designer CE 25.2 (v4.10.1), build 20250709, on
+macOS 27.2. For other builds the script stops if the SWT/JFace versions differ
+from this combination. Use `--force` to build anyway and check the log (see below).
+
+## Why it works
+
+Designer's own code is almost entirely plain Java. x86_64 code exists in four
+places, which the script converts:
+
+| Part | x86 installation | arm64 copy |
+|---|---|---|
+| JRE | Zulu 8 x86_64 | Zulu 8 aarch64 (8u514), pinned SHA-256 |
+| SWT | host `org.eclipse.swt_3.103.1` + fragment `cocoa.macosx.x86_64_3.106.2` | SWT **3.116.100** host + `cocoa.macosx.aarch64` from Maven Central, pinned SHA-256 |
+| Launcher | native `Designer.app` + `equinox.launcher.cocoa.macosx.x86_64` | shell launcher that starts the Java launcher `org.eclipse.equinox.launcher_*.jar` with `-arch aarch64` |
+| FormBuilder | Electron 23.0.0 x86_64 | Electron 23.0.0 arm64, app content unchanged (see below) |
+
+A fifth place stays x86: the JNA library of the SVN plugin (see "Not converted").
+
+### SWT
+
+- **Exactly 3.116.100**: the first SWT release with arm64 libraries for macOS and
+  the last one compiled for Java 8 (class file 52). All later releases need
+  Java 11+; Designer stays on Java 8 like the original.
+- **TableTree compatibility fragment**: JFace 3.10 (`OpenStrategy`) references
+  `org.eclipse.swt.custom.TableTreeItem`, which SWT removed later. Without the
+  fragment every `TreeViewer` (including the Project view) fails with
+  `NoClassDefFoundError`. The script builds it from the unchanged classes in the
+  source installation's SWT x86_64 jar.
+- Apart from that, SWT 3.106 → 3.116 only removed the XULRunner/Mozilla browser
+  classes; macOS uses WebKit.
+- With a new Designer version: if it ships its own SWT or Eclipse bundles, the
+  script stops (see above). After the first start, check the log for
+  `NoClassDefFoundError`, `NoSuchMethodError` and `UnsatisfiedLinkError`.
+
+### FormBuilder
+
+- `com.mf.mac.cocoa.formbuilder` (form editor for User App workflows) is an
+  Electron app without native Node modules. The script therefore replaces only
+  the Electron runtime (main binary, helpers, frameworks) with arm64 of the same
+  version; the checksum comes from Electron's `SHASUMS256.txt`. `Info.plist`
+  files, `app.asar`, icon and `commons/` stay unchanged; the app is then signed
+  ad hoc.
+- The path `lib/FormBuilder.app/Contents/MacOS/FormBuilder` stays the same, so
+  Designer finds the app as before.
+- The bundle exists twice (`plugins/` and `packages/eclipse/plugins/`); both are
+  converted.
+- Tested: standalone start of the converted FormBuilder. Not tested: starting it
+  from a workflow.
+
+## Procedure
+
+1. Install the Designer patch into the **x86 installation** as usual (it stays
+   the source and the fallback).
+2. Build a new copy (the target must not exist; rename an old copy first):
+   ```
+   scripts/convert.sh ~/Applications/Designer ~/Applications/Designer-arm64
+   ```
+   Downloads about 200 MB (JDK, Electron, SWT), clones the installation with APFS
+   clones (hardly any extra disk space), and leaves the source unchanged.
+   `--no-formbuilder` keeps FormBuilder on x86; if its conversion fails, the
+   script only warns and builds the rest anyway.
+3. Start: `open ~/Applications/Designer-arm64/Designer.app`. VM options (heap,
+   JDWP) are in `Designer.app/Contents/MacOS/Designer.ini`, same format as the
+   original. JDWP listens on `127.0.0.1` only.
+4. Logs: `~/Library/Logs/<target folder>.log`, e.g. `Designer-arm64.log` (the
+   previous run is kept as `.log.1`), and `<workspace>/.metadata/.log`. Look for
+   `NoClassDefFoundError`, `NoSuchMethodError`, `UnsatisfiedLinkError`.
+
+Notes:
+- The launcher restarts Designer on exit code 23/24 (restart after updates,
+  endorsed jars). Exit codes 0, 130 and 143 (normal, SIGINT, SIGTERM) end it
+  quietly; anything else is reported in a dialog. The script copies the endorsed
+  jars from the x86 JRE directly.
+- The workspace is the same as for the x86 installation
+  (`osgi.instance.area.default` in `configuration/config.ini`); only one
+  instance can open it at a time.
+- Dock: drag `Designer.app` from the Finder into the Dock. The running icon
+  belongs to the Java process (`-Xdock:name/icon`); "Keep in Dock" would pin Java.
+
+## Known, harmless messages
+
+- CoreText notes about `.SFNSText` (Designer) or `.NewYork-Regular` (FormBuilder):
+  an old font lookup by name, cosmetic only.
+- NPE in `wst.sse.ui...SpellcheckStrategy` in the ECMAScript editor: an old WST
+  bug that only affects spell checking. Turn it off under Preferences → General →
+  Editors → Text Editors → Spelling.
+- Keybinding conflicts, "Unable to read NAT Mappings file" (INFO).
+
+## Not converted
+
+- **SVN plugin** (`com.novell.core.versioncontrol`): the bundled JNA 3.0.5 has
+  only ppc/i386/x86_64 libraries for macOS. SVNKit uses JNA only for some
+  functions and has Java fallbacks; whether SVN access works on arm64 is
+  untested. **Do not delete** these bundles: `com.novell.idm.rcp`,
+  `idm.projectview`, `idm.perspective`, `designer.model` and others require them
+  via `Require-Bundle`, and Designer won't start without them. EGit is plain Java
+  and not affected.

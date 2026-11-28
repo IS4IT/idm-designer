@@ -1,0 +1,54 @@
+# designer-arm64
+
+Run **OpenText (NetIQ) Designer for Identity Manager** natively on Apple Silicon
+Macs, without Rosetta and without a virtual machine.
+
+Designer ships for macOS as an x86_64 application (Eclipse 4.4, Java 8) and only
+runs through Rosetta, which macOS 28 no longer provides. `convert.sh` builds a
+native arm64 copy from your existing x86 installation, including FormBuilder.
+The original installation stays untouched and remains your fallback.
+
+## Usage and licensing notes
+
+- This conversion is **not supported by OpenText**. Use it at your own risk and
+  without warranty (see `LICENSE`); keep the x86 installation as a fallback.
+- You need a **valid license** for Designer / Identity Manager. The script works
+  only on your own licensed installation and leaves it unchanged. This repository
+  contains and distributes no OpenText software.
+- **Do not redistribute the converted installation** (not as a zip, not via
+  shares): it contains OpenText software. Everyone builds their own copy.
+- The open source components (Azul Zulu, Eclipse SWT, Electron) are downloaded
+  directly from their publishers, verified by SHA-256, and are subject to their
+  respective licenses.
+- OpenText, NetIQ, Micro Focus, Identity Manager and Designer are trademarks of
+  their respective owners.
+
+## Quick start
+
+```
+plugins/designer-arm64/skills/netiq-designer-arm64/scripts/convert.sh \
+    ~/Applications/Designer ~/Applications/Designer-arm64
+open ~/Applications/Designer-arm64/Designer.app
+```
+
+Requirements: an Apple Silicon Mac, an existing x86 Designer installation, and
+about 200 MB of downloads. The target is built with APFS clones and needs little
+extra disk space. Run `convert.sh --help` for options.
+
+How it works, which versions it was used with, how to rebuild after a Designer
+patch and which log messages are harmless: see
+[`SKILL.md`](plugins/designer-arm64/skills/netiq-designer-arm64/SKILL.md).
+
+## Use with Claude Code
+
+This repository is also a Claude Code plugin marketplace with a single skill:
+
+```
+/plugin marketplace add <path-or-url-of-this-repository>
+/plugin install designer-arm64@designer-arm64
+```
+
+## License
+
+MIT, see `LICENSE`. The license covers the scripts and documentation in this
+repository only, not Designer or the downloaded open source components.
