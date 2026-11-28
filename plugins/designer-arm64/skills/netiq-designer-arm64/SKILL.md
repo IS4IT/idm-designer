@@ -7,7 +7,7 @@ description: >
   when macOS drops Rosetta / x86 apps (macOS 28), starts Designer with an arm64
   JRE and gets SWT or UnsatisfiedLinkError failures, FormBuilder doesn't start on
   the Mac, or wants to rebuild an existing arm64 copy after a Designer patch.
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Designer natively on Apple Silicon (arm64)
@@ -80,6 +80,28 @@ A fifth place stays x86: the JNA library of the SVN plugin (see "Not converted")
   converted.
 - Tested: standalone start of the converted FormBuilder. Not tested: starting it
   from a workflow.
+
+## How Claude should proceed
+
+The script runs from anywhere; source and target are passed as arguments. Always
+have the user confirm both paths before starting:
+
+1. **Find the source:** look for Designer installations in `~/Applications` and
+   `/Applications` (folders with `plugins/` and `Designer.app`). An x86
+   installation has `plugins/org.eclipse.swt.cocoa.macosx.x86_64_*`; an already
+   converted copy has `plugins/org.eclipse.swt.cocoa.macosx.aarch64_*` and can't
+   be used as the source. With exactly one match, suggest it; with several or
+   none, ask.
+2. **Suggest the target:** `<source>-arm64` in the same folder. If the target
+   already exists (e.g. an older arm64 copy), suggest renaming it to a backup
+   (`<target>-old-<date>`) and move it only after the user agrees; never delete it.
+3. **Check for running instances:** `pgrep -fl '<path>/'` for source and target.
+   If Designer is running from either folder, ask the user to quit it.
+4. **Only after both paths are confirmed**, run `scripts/convert.sh <source> <target>`
+   from the skill folder (takes about 20–60 s, depending on downloads). Then give
+   the start command and log path from the script's output. If the script ends
+   with `ERROR`, show the message and don't try to fix things on your own; a
+   `WARNING` about FormBuilder affects only FormBuilder.
 
 ## Procedure
 
