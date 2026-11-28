@@ -7,7 +7,7 @@ description: >
   when macOS drops Rosetta / x86 apps (macOS 28), starts Designer with an arm64
   JRE and gets SWT or UnsatisfiedLinkError failures, FormBuilder doesn't start on
   the Mac, or wants to rebuild an existing arm64 copy after a Designer patch.
-version: 1.1.0
+version: 1.2.0
 ---
 
 # Designer natively on Apple Silicon (arm64)
@@ -95,9 +95,24 @@ have the user confirm both paths before starting:
 2. **Suggest the target:** `<source>-arm64` in the same folder. If the target
    already exists (e.g. an older arm64 copy), suggest renaming it to a backup
    (`<target>-old-<date>`) and move it only after the user agrees; never delete it.
-3. **Check for running instances:** `pgrep -fl '<path>/'` for source and target.
+3. **Check write permissions:** `[ -w <parent folder of the target> ]`. This also
+   applies to renaming a target into a backup. `/Applications` belongs to
+   `root:admin`; a standard user can't write there. Then offer two options:
+   - a target under `~/Applications` (Designer runs from there just the same), or
+   - the user gets temporary admin rights. If Privileges is installed
+     (`/Applications/Privileges.app`), point to it. If not, the user needs an admin
+     account or IT. Never request the rights yourself and never use `sudo`: with
+     `sudo` the files belong to root, and Designer later can't write to its
+     `configuration/` folder. `convert.sh` therefore stops when run as root.
+
+   After the conversion the files belong to the user; they can drop the admin
+   rights again and Designer still runs. Note: a running Claude session keeps the
+   group rights it had when it started, in both directions. After changing admin
+   rights, start a new session so the check sees the current state (`id -Gn`
+   doesn't show this reliably).
+4. **Check for running instances:** `pgrep -fl '<path>/'` for source and target.
    If Designer is running from either folder, ask the user to quit it.
-4. **Only after both paths are confirmed**, run `scripts/convert.sh <source> <target>`
+5. **Only after both paths are confirmed**, run `scripts/convert.sh <source> <target>`
    from the skill folder (takes about 20–60 s, depending on downloads). Then give
    the start command and log path from the script's output. If the script ends
    with `ERROR`, show the message and don't try to fix things on your own; a

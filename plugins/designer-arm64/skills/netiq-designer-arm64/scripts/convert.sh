@@ -102,11 +102,19 @@ for cmd in curl unzip zip shasum tar file; do
   command -v "$cmd" >/dev/null || die "Required program missing: $cmd"
 done
 
+# Not as root: the files in the target must belong to the user who starts
+# Designer, otherwise Designer can't write to its configuration/ folder.
+[ "$(id -u)" -ne 0 ] || die "Don't run with sudo or as root: the files in the target would belong to root and Designer couldn't write to its configuration/ folder. For /Applications, get temporary admin rights instead (e.g. with Privileges) and run the script as a normal user."
+
 [ -d "$1/plugins" ] || die "Not a Designer installation (plugins/ missing): $1"
 SRC="$(cd "$1" && pwd)"
 [ -e "$2" ] && die "Target already exists: $2"
-mkdir -p "$(dirname "$2")"
-DST="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
+PARENT="$(dirname "$2")"
+EXISTING="$PARENT"
+while [ ! -d "$EXISTING" ]; do EXISTING="$(dirname "$EXISTING")"; done
+[ -w "$EXISTING" ] || die "No write permission in $EXISTING. Either choose a target under ~/Applications or get temporary admin rights (e.g. with Privileges) and run the script again as a normal user."
+mkdir -p "$PARENT"
+DST="$(cd "$PARENT" && pwd)/$(basename "$2")"
 case "$DST/" in "$SRC/"*) die "Target must not be inside the source" ;; esac
 
 # --- Check source -------------------------------------------------------------
