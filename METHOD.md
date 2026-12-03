@@ -24,11 +24,19 @@ list the native libraries packed into jars. On Designer CE 25.2 that turns up:
 Designer comes with Java 8, so we take Zulu 8 for arm64 from Azul, the same
 Java version as the original.
 
-The native launcher can't start an arm64 JVM, but Eclipse can also be started
-with plain `java -jar plugins/org.eclipse.equinox.launcher_*.jar` plus
-`-os macosx -ws cocoa -arch aarch64`. A small shell script inside a new
-`Designer.app` does that and reads the existing `Designer.ini`, which is a normal
-`eclipse.ini`.
+The native launcher is x86_64 too. Eclipse 4.20 is the first release with a
+native arm64 launcher for macOS, the same release as the SWT below. We take its
+`eclipse` executable as `Designer.app/Contents/MacOS/Designer`, plus its launcher
+library fragment and the matching launcher jar 1.6.200. The library and the jar
+have to come from the same release; with Designer's old launcher jar the start
+fails with a `NoSuchMethodError` in `JNIBridge`.
+
+This launcher reads its ini from `Contents/Eclipse/` instead of `Contents/MacOS/`,
+so `Designer.ini` moves there and gets `-startup`, `--launcher.library` and `-vm`
+pointing to the new parts. Everything else in `Designer.app` stays as in the
+original. The Eclipse signature doesn't match Designer's `Info.plist`, and Apple
+silicon only runs signed code, so the app gets an ad-hoc signature. Designer then
+starts like any other app, with its splash screen and a bouncing Dock icon.
 
 ## SWT
 
@@ -53,9 +61,9 @@ The class simply isn't in SWT 3.116.100 any more; the old SWT jar still has the
 On the first start with a new JRE, Designer shows its usual dialog that files
 are missing from the JRE's endorsed directory, copies them and wants to restart.
 It then exits with code 23, which is Eclipse's restart code (`EXIT_RESTART`; 24
-is `EXIT_RELAUNCH`). The native launcher restarts on those codes, so our shell
-launcher does the same. `convert.sh` now copies the endorsed jars from the old
-JRE up front, so the dialog doesn't come up at all.
+is `EXIT_RELAUNCH`), and the native launcher restarts on those codes.
+`convert.sh` copies the endorsed jars from the old JRE up front, so the dialog
+doesn't come up at all.
 
 ## FormBuilder
 
@@ -80,9 +88,11 @@ falls back to slower calls without it, so SVN may well work. Try it yourself.
 
 ## Links
 
-- Eclipse launcher, starting with `java -jar`:
+- Eclipse launcher:
   https://help.eclipse.org/latest/topic/org.eclipse.platform.doc.isv/reference/misc/launcher.html
-- Eclipse runtime options (`-os`, `-ws`, `-arch`, `-data`, `-clean`):
+- Eclipse 4.20 platform for macOS aarch64 (source of the arm64 launcher):
+  https://archive.eclipse.org/eclipse/downloads/drops4/R-4.20-202106111600/
+- Eclipse runtime options (`-startup`, `--launcher.library`, `-vm`, `-data`, `-clean`):
   https://help.eclipse.org/latest/topic/org.eclipse.platform.doc.isv/reference/misc/runtime-options.html
 - `eclipse.ini` format: https://wiki.eclipse.org/Eclipse.ini
 - `IApplication` exit codes:

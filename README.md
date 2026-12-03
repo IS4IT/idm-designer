@@ -35,7 +35,7 @@ open ~/Applications/Designer-arm64/Designer.app
 ```
 
 Requirements: an Apple Silicon Mac, an existing x86 Designer installation, and
-about 200 MB of downloads. The source is only read. The target goes into your
+about 290 MB of downloads. The source is only read. The target goes into your
 own `~/Applications`, so no admin rights are needed. It is built with APFS
 clones and needs little extra disk space. Run `convert.sh --help` for options.
 

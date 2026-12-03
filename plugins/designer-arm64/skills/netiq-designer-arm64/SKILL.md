@@ -7,7 +7,7 @@ description: >
   when macOS drops Rosetta / x86 apps (macOS 28), starts Designer with an arm64
   JRE and gets SWT or UnsatisfiedLinkError failures, FormBuilder doesn't start on
   the Mac, or wants to rebuild an existing arm64 copy after a Designer patch.
-version: 1.2.0
+version: 1.3.0
 ---
 
 # Designer natively on Apple Silicon (arm64)
@@ -45,7 +45,7 @@ places, which the script converts:
 |---|---|---|
 | JRE | Zulu 8 x86_64 | Zulu 8 aarch64 (8u514), pinned SHA-256 |
 | SWT | host `org.eclipse.swt_3.103.1` + fragment `cocoa.macosx.x86_64_3.106.2` | SWT **3.116.100** host + `cocoa.macosx.aarch64` from Maven Central, pinned SHA-256 |
-| Launcher | native `Designer.app` + `equinox.launcher.cocoa.macosx.x86_64` | shell launcher that starts the Java launcher `org.eclipse.equinox.launcher_*.jar` with `-arch aarch64` |
+| Launcher | native `Designer.app` + `equinox.launcher.cocoa.macosx.x86_64` | native arm64 launcher from Eclipse 4.20 (`eclipse` as `Designer`, fragment `equinox.launcher.cocoa.macosx.aarch64_1.2.200`, launcher jar 1.6.200), platform archive pinned SHA-512; `Designer.app` otherwise as the original, signed ad hoc |
 | FormBuilder | Electron 23.0.0 x86_64 | Electron 23.0.0 arm64, app content unchanged (see below) |
 
 How we get there, step by step: see `METHOD.md` in the repository root.
@@ -124,27 +124,31 @@ have the user confirm both paths before starting:
    ```
    scripts/convert.sh ~/Applications/Designer ~/Applications/Designer-arm64
    ```
-   Downloads about 200 MB (JDK, Electron, SWT), clones the installation with APFS
-   clones (hardly any extra disk space), and leaves the source unchanged.
-   `--no-formbuilder` keeps FormBuilder on x86; if its conversion fails, the
-   script only warns and builds the rest anyway.
-3. Start: `open ~/Applications/Designer-arm64/Designer.app`. VM options (heap,
-   JDWP) are in `Designer.app/Contents/MacOS/Designer.ini`, same format as the
-   original. JDWP listens on `127.0.0.1` only.
-4. Logs: `~/Library/Logs/<target folder>.log`, e.g. `Designer-arm64.log` (the
-   previous run is kept as `.log.1`), and `<workspace>/.metadata/.log`. Look for
+   Downloads about 290 MB (JDK, Eclipse platform for the launcher, Electron,
+   SWT), clones the installation with APFS clones (hardly any extra disk space),
+   and leaves the source unchanged. `--no-formbuilder` keeps FormBuilder on x86;
+   if its conversion fails, the script only warns and builds the rest anyway.
+3. Start: `open ~/Applications/Designer-arm64/Designer.app`. Designer starts as
+   usual, with its splash screen and a bouncing Dock icon; the JVM runs inside
+   the Designer process.
+4. Log: `<workspace>/.metadata/.log`, as with the original. Look for
    `NoClassDefFoundError`, `NoSuchMethodError`, `UnsatisfiedLinkError`.
 
 Notes:
-- The launcher restarts Designer on exit code 23/24 (restart after updates,
-  endorsed jars). Exit codes 0, 130 and 143 (normal, SIGINT, SIGTERM) end it
-  quietly; anything else is reported in a dialog. The script copies the endorsed
-  jars from the x86 JRE directly.
+- **`Designer.ini` has moved:** it's now `Designer.app/Contents/Eclipse/Designer.ini`
+  instead of `Contents/MacOS/`. The Eclipse 4.20 launcher only reads it there.
+  Format and content are as in the original, plus `-startup`,
+  `--launcher.library` and `-vm` (relative paths, leave them as they are). JDWP
+  listens on `127.0.0.1` only.
+- After editing the ini, `codesign --verify` reports the signature as invalid;
+  Designer still starts. To sign again if needed:
+  `codesign --force --deep --sign - ~/Applications/Designer-arm64/Designer.app`.
+- The native launcher handles restarts itself (exit code 23/24, e.g. after the
+  endorsed jars are copied). The script copies the endorsed jars from the x86
+  JRE directly, so that dialog normally doesn't appear.
 - The workspace is the same as for the x86 installation
   (`osgi.instance.area.default` in `configuration/config.ini`); only one
   instance can open it at a time.
-- Dock: drag `Designer.app` from the Finder into the Dock. The running icon
-  belongs to the Java process (`-Xdock:name/icon`); "Keep in Dock" would pin Java.
 
 ## Known, harmless messages
 

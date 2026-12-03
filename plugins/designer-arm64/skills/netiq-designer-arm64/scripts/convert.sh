@@ -8,16 +8,20 @@
 #   convert.sh ~/Applications/Designer ~/Applications/Designer-arm64
 #
 # What it does:
-#   1. Downloads SWT 3.116.100 (host + cocoa.macosx.aarch64) from Maven Central
-#      and Zulu 8 arm64 from Azul, checks pinned SHA-256 checksums.
+#   1. Downloads SWT 3.116.100 (host + cocoa.macosx.aarch64) from Maven Central,
+#      Zulu 8 arm64 from Azul and the Eclipse 4.20 platform (only for the arm64
+#      launcher), checks pinned SHA-256/SHA-512 checksums.
 #   2. Clones the installation into the target with APFS clones (cp -c),
 #      without the OSGi caches.
 #   3. Replaces SWT 3.103/3.106 x86_64 with SWT 3.116.100 aarch64 in the target,
-#      removes the x86_64 launcher fragment and builds the TableTree
-#      compatibility fragment from the source's SWT x86_64 jar.
-#   4. Creates jre/ (Zulu 8 arm64) and a Designer.app with a shell launcher.
-#      Designer.ini is taken from the source (-vm removed, JDWP restricted to
-#      127.0.0.1).
+#      replaces the x86_64 launcher fragment with the arm64 fragment and the
+#      launcher jar from Eclipse 4.20, and builds the TableTree compatibility
+#      fragment from the source's SWT x86_64 jar.
+#   4. Creates jre/ (Zulu 8 arm64) and builds Designer.app from the original
+#      with the native arm64 launcher from Eclipse 4.20, signed ad hoc.
+#      Designer.ini then lives in Designer.app/Contents/Eclipse/ (instead of
+#      Contents/MacOS/); -startup, --launcher.library and -vm are set, JDWP is
+#      restricted to 127.0.0.1.
 #   5. Switches FormBuilder (Electron app for workflow forms) to the arm64
 #      Electron runtime of the same version. app.asar and the app's files stay
 #      unchanged. If this fails, the x86 FormBuilder stays.
@@ -39,6 +43,13 @@ MAVEN="https://repo1.maven.org/maven2/org/eclipse/platform"
 SWT_HOST_SHA256="700cbf83511fb8e1f0fd080374c6265d3c2cebc3a068cff5ea39d7e2b6d9f389"
 SWT_FRAG_SHA256="025ddbdb5cec6c2c04a3e123dd0772848afa87a77d588ffb6fd4d35e32f0c806"
 
+# Native arm64 launcher: from the Eclipse 4.20 platform (same release as SWT)
+ECLIPSE_TGZ="eclipse-platform-4.20-macosx-cocoa-aarch64.tar.gz"
+ECLIPSE_URL="https://archive.eclipse.org/eclipse/downloads/drops4/R-4.20-202106111600/${ECLIPSE_TGZ}"
+ECLIPSE_SHA512="79381a6e03e008301e82c882d8706fc4a35ed9a7e1538e8deecc705845cc85aba2e2f5e4d296407e7a6dc5a6dba8f2c8a71468079783dec7fe96af04761b262b"
+LAUNCHER_JAR="org.eclipse.equinox.launcher_1.6.200.v20210416-2027.jar"
+LAUNCHER_FRAG="org.eclipse.equinox.launcher.cocoa.macosx.aarch64_1.2.200.v20210527-0259"
+
 # Tested combination (Designer CE 25.2 / 4.10.1, build 20250709)
 TESTED_SWT_HOST="org.eclipse.swt_3.103.1.v20140903-1938.jar"
 TESTED_SWT_X86="org.eclipse.swt.cocoa.macosx.x86_64_3.106.2.v20171129-0543.jar"
@@ -50,20 +61,25 @@ info() { echo "==> $*"; }
 warn() { echo "WARNING: $*" >&2; }
 
 usage() {
-  sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
-sha256_check() {  # <file> <expected-checksum>
-  local actual
-  actual=$(shasum -a 256 "$1" | cut -d' ' -f1)
+checksum_check() {  # <file> <expected-checksum>: SHA-256 or SHA-512 by length
+  local algo actual
+  case ${#2} in
+    64) algo=256 ;;
+    128) algo=512 ;;
+    *) die "Unknown checksum format for $1" ;;
+  esac
+  actual=$(shasum -a $algo "$1" | cut -d' ' -f1)
   [ "$actual" = "$2" ] || die "Checksum mismatch for $1 (expected $2, got $actual)"
 }
 
-download() {  # <url> <target> <sha256>
+download() {  # <url> <target> <sha256|sha512>
   info "Downloading $(basename "$1")"
   curl -fsSL --retry 3 -o "$2" "$1" || die "Download failed: $1"
-  sha256_check "$2" "$3"
+  checksum_check "$2" "$3"
 }
 
 clone() {  # <source> <target-dir>: APFS clone, otherwise a normal copy
@@ -93,12 +109,8 @@ while [ $# -gt 0 ]; do
 done
 [ $# -eq 2 ] || usage 1
 
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-ASSETS="$SCRIPT_DIR/../assets"
-[ -f "$ASSETS/launcher.sh" ] && [ -f "$ASSETS/Info.plist" ] || die "assets/ missing next to scripts/"
-
 [ "$(uname -s)" = "Darwin" ] || die "macOS only"
-for cmd in curl unzip zip shasum tar file; do
+for cmd in curl unzip zip shasum tar file codesign ditto xattr; do
   command -v "$cmd" >/dev/null || die "Required program missing: $cmd"
 done
 
@@ -123,7 +135,7 @@ SWT_HOST=$(one_match "$P" '^org\.eclipse\.swt_[0-9].*\.jar$')
 SWT_X86=$(one_match "$P" '^org\.eclipse\.swt\.cocoa\.macosx\.x86_64_.*\.jar$')
 JFACE=$(one_match "$P" '^org\.eclipse\.jface_[0-9].*\.jar$')
 LAUNCHER_X86=$(ls "$P" | grep -E '^org\.eclipse\.equinox\.launcher\.cocoa\.macosx\.x86_64_' || true)
-ls "$P"/org.eclipse.equinox.launcher_*.jar >/dev/null 2>&1 || die "Equinox launcher jar missing in $P"
+[ -f "$SRC/Designer.app/Contents/Info.plist" ] || die "Designer.app missing in the source: $SRC"
 
 [ -n "$SWT_HOST" ] || die "SWT host bundle not found uniquely in $P"
 [ -n "$SWT_X86" ]  || die "SWT x86_64 fragment (jar) not found uniquely in $P"
@@ -156,11 +168,19 @@ download "$MAVEN/org.eclipse.swt.cocoa.macosx.aarch64/$SWT_VER/org.eclipse.swt.c
 if [ -n "$JDK_TGZ" ]; then
   [ -f "$JDK_TGZ" ] || die "JDK archive not found: $JDK_TGZ"
   info "Checking local JDK archive"
-  sha256_check "$JDK_TGZ" "$ZULU_SHA256"
+  checksum_check "$JDK_TGZ" "$ZULU_SHA256"
   cp "$JDK_TGZ" "$TMP/jdk.tar.gz"
 else
   download "$ZULU_URL" "$TMP/jdk.tar.gz" "$ZULU_SHA256"
 fi
+download "$ECLIPSE_URL" "$TMP/eclipse.tar.gz" "$ECLIPSE_SHA512"
+mkdir -p "$TMP/eclipse"
+tar -xzf "$TMP/eclipse.tar.gz" -C "$TMP/eclipse" \
+  "Eclipse.app/Contents/MacOS/eclipse" \
+  "Eclipse.app/Contents/Eclipse/plugins/$LAUNCHER_JAR" \
+  "Eclipse.app/Contents/Eclipse/plugins/$LAUNCHER_FRAG" \
+  || die "Launcher not found in the Eclipse archive"
+EL="$TMP/eclipse/Eclipse.app/Contents"
 
 # --- Clone installation -------------------------------------------------------
 info "Cloning installation"
@@ -188,6 +208,9 @@ for l in $LAUNCHER_X86; do
 done
 cp "$TMP/swt-host.jar"    "$DP/org.eclipse.swt_${SWT_VER}.${SWT_QUAL}.jar"
 cp "$TMP/swt-aarch64.jar" "$DP/org.eclipse.swt.cocoa.macosx.aarch64_${SWT_VER}.${SWT_QUAL}.jar"
+# arm64 launcher library and the matching launcher jar (both from Eclipse 4.20)
+cp "$EL/Eclipse/plugins/$LAUNCHER_JAR" "$DP/"
+ditto "$EL/Eclipse/plugins/$LAUNCHER_FRAG" "$DP/$LAUNCHER_FRAG"
 
 info "Building TableTree compatibility fragment"
 TT="$TMP/tabletree"
@@ -223,29 +246,47 @@ if [ -d "$SRC/jre/jre/lib/endorsed" ]; then
 fi
 
 # --- Designer.app -------------------------------------------------------------
-info "Creating Designer.app"
+info "Building Designer.app with the native arm64 launcher"
+# The original bundle (Info.plist, icon) with the arm64 launcher from Eclipse 4.20
+ditto "$SRC/Designer.app" "$DST/Designer.app"
 APP="$DST/Designer.app/Contents"
-mkdir -p "$APP/MacOS" "$APP/Resources"
-cp "$ASSETS/launcher.sh" "$APP/MacOS/Designer"
-chmod 755 "$APP/MacOS/Designer"
-sed "s/@BUILD@/$BUILD/g" "$ASSETS/Info.plist" > "$APP/Info.plist"
-[ -f "$SRC/Designer.app/Contents/Resources/Designer.icns" ] \
-  && cp "$SRC/Designer.app/Contents/Resources/Designer.icns" "$APP/Resources/"
+EXE=$(plutil -extract CFBundleExecutable raw "$APP/Info.plist")
+cp -f "$EL/MacOS/eclipse" "$APP/MacOS/$EXE"
+chmod 755 "$APP/MacOS/$EXE"
 
-SRC_INI="$SRC/Designer.app/Contents/MacOS/Designer.ini"
-if [ -f "$SRC_INI" ]; then
-  # remove -vm and the following line, JDWP on localhost only
-  awk 'skip { skip=0; next } $0=="-vm" { skip=1; next } { print }' "$SRC_INI" \
-    | sed -E 's/((-Xrunjdwp:|-agentlib:jdwp=).*address=)([0-9]+)(,|$)/\1127.0.0.1:\3\4/' \
-    > "$APP/MacOS/Designer.ini"
-else
-  warn "No Designer.ini in the source, using defaults"
+# The Eclipse 4.20 launcher reads its ini from Contents/Eclipse/, no longer from
+# Contents/MacOS/. Paths are relative to the launcher.
+SRC_INI="$SRC/Designer.app/Contents/MacOS/$EXE.ini"
+INI="$APP/Eclipse/$EXE.ini"
+mkdir -p "$APP/Eclipse"
+rm -f "$APP/MacOS/$EXE.ini"
+if [ ! -f "$SRC_INI" ]; then
+  warn "No $EXE.ini in the source, using defaults"
+  SRC_INI="$TMP/default.ini"
   printf '%s\n' -clean -vmargs -Xms1024m -Xmx2048m -Dfile.encoding=UTF-8 \
     -Dcom.sun.jndi.ldap.object.disableEndpointIdentification=true -XstartOnFirstThread \
-    > "$APP/MacOS/Designer.ini"
+    > "$SRC_INI"
 fi
-grep -q -- '-XstartOnFirstThread' "$APP/MacOS/Designer.ini" \
-  || echo "-XstartOnFirstThread" >> "$APP/MacOS/Designer.ini"
+{
+  printf '%s\n' -startup "../../../plugins/$LAUNCHER_JAR" \
+                --launcher.library "../../../plugins/$LAUNCHER_FRAG"
+  # replace existing -startup/--launcher.library/-vm, put -vm before -vmargs,
+  # JDWP on localhost only
+  awk -v vm="../../../jre/jre/lib/server/libjvm.dylib" '
+    skip { skip=0; next }
+    $0=="-vm" || $0=="-startup" || $0=="--launcher.library" { skip=1; next }
+    $0=="-vmargs" && !done { print "-vm"; print vm; done=1 }
+    { print }
+    END { if (!done) { print "-vm"; print vm } }' "$SRC_INI" \
+    | sed -E 's/((-Xrunjdwp:|-agentlib:jdwp=).*address=)([0-9]+)(,|$)/\1127.0.0.1:\3\4/'
+} > "$INI"
+grep -q -- '-XstartOnFirstThread' "$INI" || echo "-XstartOnFirstThread" >> "$INI"
+
+# Sign ad hoc: on Apple silicon every executable must be signed, and the Eclipse
+# signature no longer matches Designer's Info.plist
+xattr -cr "$DST/Designer.app"
+codesign --force --deep --sign - "$DST/Designer.app" >/dev/null 2>&1 || die "codesign failed for Designer.app"
+codesign --verify --deep --strict "$DST/Designer.app" || die "Signature verification failed for Designer.app"
 
 # --- FormBuilder (Electron) ---------------------------------------------------
 # Replaces only the Electron runtime (main binary, helpers, frameworks) with
@@ -319,10 +360,12 @@ info "Done: $DST"
 cat <<EOF
 
 Start:    open "$DST/Designer.app"
-Options:  $APP/MacOS/Designer.ini
-Log:      ~/Library/Logs/$(basename "$DST").log
+Options:  $INI
+          (new location: Contents/Eclipse/ instead of Contents/MacOS/)
+Log:      <workspace>/.metadata/.log
 
-Drag Designer.app from the Finder into the Dock (don't use "Keep in Dock" on
-the running icon, it belongs to the Java process).
+After editing the ini, "codesign --verify" reports the signature as invalid;
+Designer still starts. To sign again if needed:
+  codesign --force --deep --sign - "$DST/Designer.app"
 A workspace can only be opened by one instance at a time.
 EOF
