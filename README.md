@@ -30,13 +30,14 @@ The original installation stays untouched and remains your fallback.
 git clone https://github.com/IS4IT/idm-designer.git
 cd idm-designer
 plugins/designer-arm64/skills/netiq-designer-arm64/scripts/convert.sh \
-    ~/Applications/Designer ~/Applications/Designer-arm64
+    /Applications/Designer ~/Applications/Designer-arm64
 open ~/Applications/Designer-arm64/Designer.app
 ```
 
 Requirements: an Apple Silicon Mac, an existing x86 Designer installation, and
-about 200 MB of downloads. The target is built with APFS clones and needs little
-extra disk space. Run `convert.sh --help` for options.
+about 200 MB of downloads. The source is only read. The target goes into your
+own `~/Applications`, so no admin rights are needed. It is built with APFS
+clones and needs little extra disk space. Run `convert.sh --help` for options.
 
 How it works, which versions it was used with, how to rebuild after a Designer
 patch and which log messages are harmless: see
