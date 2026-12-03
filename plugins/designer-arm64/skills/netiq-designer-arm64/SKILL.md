@@ -48,20 +48,18 @@ places, which the script converts:
 | Launcher | native `Designer.app` + `equinox.launcher.cocoa.macosx.x86_64` | shell launcher that starts the Java launcher `org.eclipse.equinox.launcher_*.jar` with `-arch aarch64` |
 | FormBuilder | Electron 23.0.0 x86_64 | Electron 23.0.0 arm64, app content unchanged (see below) |
 
-A fifth place stays x86: the JNA library of the SVN plugin (see "Not converted").
+How we get there, step by step: see `METHOD.md` in the repository root.
 
 ### SWT
 
-- **Exactly 3.116.100**: the first SWT release with arm64 libraries for macOS and
-  the last one compiled for Java 8 (class file 52). All later releases need
-  Java 11+; Designer stays on Java 8 like the original.
-- **TableTree compatibility fragment**: JFace 3.10 (`OpenStrategy`) references
-  `org.eclipse.swt.custom.TableTreeItem`, which SWT removed later. Without the
-  fragment every `TreeViewer` (including the Project view) fails with
-  `NoClassDefFoundError`. The script builds it from the unchanged classes in the
-  source installation's SWT x86_64 jar.
-- Apart from that, SWT 3.106 → 3.116 only removed the XULRunner/Mozilla browser
-  classes; macOS uses WebKit.
+- **Exactly 3.116.100**: Designer stays on Java 8 like the original, and 3.116.100
+  is the only SWT release that has arm64 libraries for macOS and still runs on
+  Java 8. Earlier releases have no arm64 build; later ones need Java 11+.
+- **TableTree compatibility fragment**: SWT 3.116.100 no longer contains the
+  `org.eclipse.swt.custom.TableTree*` classes, and Designer stops with
+  `NoClassDefFoundError: org/eclipse/swt/custom/TableTreeItem`. The fragment adds
+  the missing classes back; the script takes them unchanged from the source
+  installation's SWT x86_64 jar (open source, EPL).
 - With a new Designer version: if it ships its own SWT or Eclipse bundles, the
   script stops (see above). After the first start, check the log for
   `NoClassDefFoundError`, `NoSuchMethodError` and `UnsatisfiedLinkError`.
@@ -159,10 +157,8 @@ Notes:
 
 ## Not converted
 
-- **SVN plugin** (`com.novell.core.versioncontrol`): the bundled JNA 3.0.5 has
-  only ppc/i386/x86_64 libraries for macOS. SVNKit uses JNA only for some
-  functions and has Java fallbacks; whether SVN access works on arm64 is
-  untested. **Do not delete** these bundles: `com.novell.idm.rcp`,
-  `idm.projectview`, `idm.perspective`, `designer.model` and others require them
-  via `Require-Bundle`, and Designer won't start without them. EGit is plain Java
-  and not affected.
+- **SVN plugin:** we don't use SVN any more, so we don't look into it; it stays
+  as installed. According to the
+  [SVNKit FAQ](https://wiki.svnkit.com/SVNKit_FAQ), SVNKit uses its native
+  library (JNA) only optionally and otherwise falls back to slower calls, so SVN
+  may well work. Try it yourself.

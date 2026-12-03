@@ -1,0 +1,102 @@
+# How we get there
+
+Designer only exists as an x86_64 app for macOS, and macOS 28 drops Rosetta. We
+want to keep Designer exactly as it is and only swap what really has to be
+swapped. When you move an app from x86_64 to arm64, those are the native parts;
+plain Java runs anywhere. So the plan is simple: find the native parts, replace
+them one at a time, start Designer, and see what breaks next.
+
+## Finding the native parts
+
+The bundled JRE in `jre/` is the obvious one. For the rest we let `file` look at
+everything outside `jre/` and `configuration/` (that's just Eclipse's cache) and
+list the native libraries packed into jars. On Designer CE 25.2 that turns up:
+
+- `Designer.app` and `org.eclipse.equinox.launcher.cocoa.macosx.x86_64` – the
+  launcher
+- the SWT libraries in `org.eclipse.swt.cocoa.macosx.x86_64_3.106.2…jar`
+- `FormBuilder.app`, twice (`plugins/` and `packages/eclipse/plugins/`), with 35
+  Mach-O files each
+- a JNA library in `com.novell.core.versioncontrol_*/lib/jna.jar`, the SVN plugin
+
+## JRE and launcher
+
+Designer comes with Java 8, so we take Zulu 8 for arm64 from Azul, the same
+Java version as the original.
+
+The native launcher can't start an arm64 JVM, but Eclipse can also be started
+with plain `java -jar plugins/org.eclipse.equinox.launcher_*.jar` plus
+`-os macosx -ws cocoa -arch aarch64`. A small shell script inside a new
+`Designer.app` does that and reads the existing `Designer.ini`, which is a normal
+`eclipse.ini`.
+
+## SWT
+
+We also need an arm64 SWT that still runs on Java 8. On Maven Central the first
+`org.eclipse.swt.cocoa.macosx.aarch64` release is 3.116.100, and everything after
+it needs Java 11 or newer. That leaves exactly one choice: SWT 3.116.100.
+
+## TableTree
+
+With the new JRE and SWT, Designer throws:
+
+```
+java.lang.NoClassDefFoundError: org/eclipse/swt/custom/TableTreeItem
+```
+
+The class simply isn't in SWT 3.116.100 any more; the old SWT jar still has the
+`TableTree*` classes. So we put them, unchanged, into a small fragment for
+`org.eclipse.swt`. After that the workbench comes up without errors.
+
+## The restart
+
+On the first start with a new JRE, Designer shows its usual dialog that files
+are missing from the JRE's endorsed directory, copies them and wants to restart.
+It then exits with code 23, which is Eclipse's restart code (`EXIT_RESTART`; 24
+is `EXIT_RELAUNCH`). The native launcher restarts on those codes, so our shell
+launcher does the same. `convert.sh` now copies the endorsed jars from the old
+JRE up front, so the dialog doesn't come up at all.
+
+## FormBuilder
+
+The 35 Mach-O files in `FormBuilder.app` all belong to Electron: the `Frameworks`
+folder has `Electron Framework.framework` and the `FormBuilder Helper*.app`
+helpers, and the framework's `Info.plist` says 23.0.0. `app.asar` lists no native
+`.node` modules, so only the Electron runtime has to go.
+
+That's the standard layout from Electron's application distribution docs. We
+take the arm64 build of Electron 23.0.0 (checksum from its `SHASUMS256.txt`),
+rename the main binary and helpers to the FormBuilder names, and keep the
+`Info.plist` files, `app.asar`, the icon and `commons/` as they are. Apple
+requires every executable on Apple silicon to be signed, and an ad-hoc signature
+is enough, so the app gets one. FormBuilder then starts standalone with all its
+Electron processes. Opening it from a workflow isn't tested.
+
+## SVN
+
+The JNA library sits in the SVN plugin. We don't use SVN any more, so we don't
+look into it any further. The SVNKit FAQ says SVNKit uses JNA only optionally and
+falls back to slower calls without it, so SVN may well work. Try it yourself.
+
+## Links
+
+- Eclipse launcher, starting with `java -jar`:
+  https://help.eclipse.org/latest/topic/org.eclipse.platform.doc.isv/reference/misc/launcher.html
+- Eclipse runtime options (`-os`, `-ws`, `-arch`, `-data`, `-clean`):
+  https://help.eclipse.org/latest/topic/org.eclipse.platform.doc.isv/reference/misc/runtime-options.html
+- `eclipse.ini` format: https://wiki.eclipse.org/Eclipse.ini
+- `IApplication` exit codes:
+  https://help.eclipse.org/latest/topic/org.eclipse.platform.doc.isv/reference/api/org/eclipse/equinox/app/IApplication.html
+  and their values in the Equinox source:
+  https://github.com/eclipse-equinox/equinox/blob/master/bundles/org.eclipse.equinox.app/src/org/eclipse/equinox/app/IApplication.java
+- SWT for macOS aarch64 on Maven Central:
+  https://repo1.maven.org/maven2/org/eclipse/platform/org.eclipse.swt.cocoa.macosx.aarch64/
+- Azul Zulu 8 for macOS arm64:
+  https://www.azul.com/downloads/?version=java-8-lts&os=macos&architecture=arm-64-bit&package=jdk
+- Electron application distribution:
+  https://www.electronjs.org/docs/latest/tutorial/application-distribution
+- Electron 23.0.0 release with `SHASUMS256.txt`:
+  https://github.com/electron/electron/releases/tag/v23.0.0
+- Apple, code signing on Apple silicon:
+  https://developer.apple.com/documentation/macos-release-notes/macos-big-sur-11_0_1-universal-apps-release-notes
+- SVNKit FAQ: https://wiki.svnkit.com/SVNKit_FAQ

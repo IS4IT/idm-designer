@@ -22,10 +22,13 @@ The original installation stays untouched and remains your fallback.
   respective licenses.
 - OpenText, NetIQ, Micro Focus, Identity Manager and Designer are trademarks of
   their respective owners.
+- [`METHOD.md`](METHOD.md) describes how we get there, step by step.
 
 ## Quick start
 
 ```
+git clone https://github.com/IS4IT/idm-designer.git
+cd idm-designer
 plugins/designer-arm64/skills/netiq-designer-arm64/scripts/convert.sh \
     ~/Applications/Designer ~/Applications/Designer-arm64
 open ~/Applications/Designer-arm64/Designer.app
@@ -44,9 +47,11 @@ patch and which log messages are harmless: see
 This repository is also a Claude Code plugin marketplace with a single skill:
 
 ```
-/plugin marketplace add <path-or-url-of-this-repository>
+/plugin marketplace add IS4IT/idm-designer
 /plugin install designer-arm64@designer-arm64
 ```
+
+Update later with `/plugin marketplace update designer-arm64`.
 
 ## License
 
