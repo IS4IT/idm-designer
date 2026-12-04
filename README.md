@@ -68,7 +68,7 @@ repository.
 3. Open *Window – Show View – Other... – IS4IT – Parcel Service*.
 
 Parcel Service checks for updates once a day at
-`https://is4it.github.io/idm-designer/updates` and verifies downloads against
+`https://raw.githubusercontent.com/IS4IT/idm-designer/gh-pages/updates` and verifies downloads against
 the SHA-256 checksums listed there. To report a problem, use *Preferences –
 IS4IT – Parcel Service – Report a Problem...*; it opens a new issue here with
 the versions filled in.
