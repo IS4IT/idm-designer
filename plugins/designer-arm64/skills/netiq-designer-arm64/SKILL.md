@@ -171,6 +171,13 @@ Notes:
 - The native launcher handles restarts itself (exit code 23/24, e.g. after the
   endorsed jars are copied). The script copies the endorsed jars from the x86
   JRE directly, so that dialog normally doesn't appear.
+- **Own bundle ID:** the original uses Eclipse's generic
+  `org.eclipse.platform.ide`, shared by every Eclipse installation and the x86
+  copy. macOS ties the Dock icon, relaunch and window restoration to this ID and
+  may then start the wrong copy. The script therefore sets
+  `com.netiq.designer.arm64`; `--keep-bundle-id` keeps the old ID (e.g. for
+  scripts that address the app by it). After the switch, macOS may ask again for
+  access permissions (e.g. for external volumes), because it stores them per app ID.
 - The workspace is the same as for the x86 installation
   (`osgi.instance.area.default` in `configuration/config.ini`); only one
   instance can open it at a time.

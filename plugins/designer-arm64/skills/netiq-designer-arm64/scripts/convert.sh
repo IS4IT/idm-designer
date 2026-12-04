@@ -25,7 +25,9 @@
 #      Designer.ini then lives in Designer.app/Contents/Eclipse/ (instead of
 #      Contents/MacOS/); -startup, --launcher.library and -vm are set, JDWP is
 #      restricted to 127.0.0.1. The original's Finder icon (app and install
-#      folder) is carried over after signing.
+#      folder) is carried over after signing. The app gets its own bundle ID
+#      (com.netiq.designer.arm64) instead of Eclipse's generic
+#      org.eclipse.platform.ide.
 #   6. Switches FormBuilder (Electron app for workflow forms) to the arm64
 #      Electron runtime of the same version. app.asar and the app's files stay
 #      unchanged. If this fails, the x86 FormBuilder stays.
@@ -34,6 +36,8 @@
 # --jdk             use a local Zulu archive instead of downloading (checksum must match)
 # --no-formbuilder  don't convert FormBuilder
 # --no-swt-patches  leave the SWT fragment unchanged (without bug fixes)
+# --keep-bundle-id  keep the original's bundle ID (org.eclipse.platform.ide),
+#                   e.g. for scripts that address the app by it
 
 set -euo pipefail
 
@@ -55,6 +59,9 @@ ECLIPSE_SHA512="79381a6e03e008301e82c882d8706fc4a35ed9a7e1538e8deecc705845cc85ab
 LAUNCHER_JAR="org.eclipse.equinox.launcher_1.6.200.v20210416-2027.jar"
 LAUNCHER_FRAG="org.eclipse.equinox.launcher.cocoa.macosx.aarch64_1.2.200.v20210527-0259"
 
+# Own bundle ID for the arm64 copy (--keep-bundle-id keeps the original's)
+BUNDLE_ID="com.netiq.designer.arm64"
+
 # Tested combination (Designer CE 25.2 / 4.10.1, build 20250709)
 TESTED_SWT_HOST="org.eclipse.swt_3.103.1.v20140903-1938.jar"
 TESTED_SWT_X86="org.eclipse.swt.cocoa.macosx.x86_64_3.106.2.v20171129-0543.jar"
@@ -66,7 +73,7 @@ info() { echo "==> $*"; }
 warn() { echo "WARNING: $*" >&2; }
 
 usage() {
-  sed -n '2,36p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
@@ -113,12 +120,14 @@ FORCE=0
 JDK_TGZ=""
 FORMBUILDER=1
 SWT_PATCHES=1
+KEEP_BUNDLE_ID=0
 HERE="$(cd "$(dirname "$0")" && pwd)"
 while [ $# -gt 0 ]; do
   case "$1" in
     --force) FORCE=1; shift ;;
     --no-formbuilder) FORMBUILDER=0; shift ;;
     --no-swt-patches) SWT_PATCHES=0; shift ;;
+    --keep-bundle-id) KEEP_BUNDLE_ID=1; shift ;;
     --jdk) [ $# -ge 2 ] || die "--jdk needs a path"; JDK_TGZ="$2"; shift 2 ;;
     -h|--help) usage 0 ;;
     -*) die "Unknown option: $1" ;;
@@ -283,6 +292,12 @@ info "Building Designer.app with the native arm64 launcher"
 ditto "$SRC/Designer.app" "$DST/Designer.app"
 APP="$DST/Designer.app/Contents"
 EXE=$(plutil -extract CFBundleExecutable raw "$APP/Info.plist")
+# Own bundle ID: the original uses Eclipse's generic org.eclipse.platform.ide,
+# shared by every Eclipse installation and the x86 copy. macOS ties the Dock icon,
+# relaunch and window restoration to this ID and may start the wrong copy.
+if [ $KEEP_BUNDLE_ID -eq 0 ]; then
+  plutil -replace CFBundleIdentifier -string "$BUNDLE_ID" "$APP/Info.plist"
+fi
 cp -f "$EL/MacOS/eclipse" "$APP/MacOS/$EXE"
 chmod 755 "$APP/MacOS/$EXE"
 
@@ -324,6 +339,9 @@ codesign --verify --deep --strict "$DST/Designer.app" || die "Signature verifica
 # Finder info. Without the icon, macOS 26+ shows a grey frame.
 copy_custom_icon "$SRC/Designer.app" "$DST/Designer.app"
 copy_custom_icon "$SRC" "$DST"
+# Register with Launch Services so macOS knows the (new) bundle ID right away
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \
+  -f "$DST/Designer.app" 2>/dev/null || true
 
 # --- FormBuilder (Electron) ---------------------------------------------------
 # Replaces only the Electron runtime (main binary, helpers, frameworks) with
