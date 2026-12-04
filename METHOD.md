@@ -56,6 +56,20 @@ The class simply isn't in SWT 3.116.100 any more; the old SWT jar still has the
 `TableTree*` classes. So we put them, unchanged, into a small fragment for
 `org.eclipse.swt`. After that the workbench comes up without errors.
 
+## The crash when collapsing a tree node
+
+In daily use, Designer vanished when an expanded node in the Outline view was
+collapsed with the Left arrow key. The macOS crash report shows the main thread
+in `-[NSOutlineView rowForItem:]`, called from SWT's
+`Tree.drawInteriorWithFrame_inView` while Core Animation draws an
+`NSWrapperCellView`. Reading the open SWT source explains it: SWT keeps the raw
+pointer of the tree item in the drawn cell, and AppKit draws a copy of that cell
+after the item has been disposed and freed. A small standalone SWT program
+(a tree that disposes children on collapse under `setRedraw(false)`) crashes the
+same way, without Designer. Current SWT has the same code, so we patch SWT
+3.116.100 itself: `scripts/swt-patches/` (patch, build script, reproducer,
+details).
+
 ## The restart
 
 On the first start with a new JRE, Designer shows its usual dialog that files

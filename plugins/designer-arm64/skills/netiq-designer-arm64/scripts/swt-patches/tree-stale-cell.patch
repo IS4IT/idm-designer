@@ -1,0 +1,65 @@
+--- a/org/eclipse/swt/widgets/Tree.java
++++ b/org/eclipse/swt/widgets/Tree.java
+@@ -289,6 +289,9 @@
+ 	if (hooks(SWT.MeasureItem)) {
+ 		long [] outValue = new long [1];
+ 		OS.object_getInstanceVariable(id, Display.SWT_ROW, outValue);
++		if (!TreeItem.isLiveHandle (outValue [0])) {
++			return size;	// stale cell copy, the row item has already been deallocated
++		}
+ 		TreeItem item = (TreeItem) display.getWidget (outValue [0]);
+ 		OS.object_getInstanceVariable(id, Display.SWT_COLUMN, outValue);
+ 		long tableColumn = outValue[0];
+@@ -1012,6 +1015,9 @@
+ 	NSOutlineView widget = (NSOutlineView)this.view;
+ 	long [] outValue = new long [1];
+ 	OS.object_getInstanceVariable(id, Display.SWT_ROW, outValue);
++	if (!TreeItem.isLiveHandle (outValue [0])) {
++		return;	// stale cell copy, the row item has already been deallocated
++	}
+ 	long rowIndex = widget.rowForItem(new id(outValue [0]));
+ 	if (rowIndex == -1) {
+ 		return;	// the row item doesn't exist or has been disposed
+--- a/org/eclipse/swt/widgets/TreeItem.java
++++ b/org/eclipse/swt/widgets/TreeItem.java
+@@ -49,6 +49,16 @@
+ 	Font font;
+ 	Font [] cellFont;
+ 	int width = -1;
++
++	/*
++	 * Ids of SWTTreeItem objects that have not been deallocated yet.
++	 * Tree stores the raw item id in the SWT_ROW ivar of the data cell. AppKit
++	 * copies that cell (e.g. into an NSWrapperCellView) and can draw the copy
++	 * after the item was disposed and its handle deallocated. Tree checks this
++	 * set before it sends a message to an id taken from such a cell.
++	 */
++	static final java.util.Set<Long> liveHandles = new java.util.HashSet<> ();
++
+ 	/**
+ 	 * the handle to the OS resource
+ 	 * (Warning: This field is platform dependent)
+@@ -358,6 +368,7 @@
+ 
+ @Override
+ void dealloc (long id, long sel) {
++	liveHandles.remove (id);
+ 	OS.object_setInstanceVariable(id, Display.SWT_OBJECT, 0);
+ 	super.destroyJNIRef();
+ 	super.dealloc(id, sel);
+@@ -959,10 +970,15 @@
+ 	outlineView.setNeedsDisplayInRect (rect);
+ }
+ 
++static boolean isLiveHandle (long id) {
++	return id != 0 && liveHandles.contains (id);
++}
++
+ @Override
+ void register () {
+ 	super.register ();
+ 	display.addWidget (handle, this);
++	liveHandles.add (handle.id);
+ }
+ 
+ @Override

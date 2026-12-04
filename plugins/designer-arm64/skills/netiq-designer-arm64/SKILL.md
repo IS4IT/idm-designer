@@ -44,7 +44,7 @@ places, which the script converts:
 | Part | x86 installation | arm64 copy |
 |---|---|---|
 | JRE | Zulu 8 x86_64 | Zulu 8 aarch64 (8u514), pinned SHA-256 |
-| SWT | host `org.eclipse.swt_3.103.1` + fragment `cocoa.macosx.x86_64_3.106.2` | SWT **3.116.100** host + `cocoa.macosx.aarch64` from Maven Central, pinned SHA-256 |
+| SWT | host `org.eclipse.swt_3.103.1` + fragment `cocoa.macosx.x86_64_3.106.2` | SWT **3.116.100** host + `cocoa.macosx.aarch64` from Maven Central, pinned SHA-256; fragment rebuilt with a bug fix (`-treefix1`, see below) |
 | Launcher | native `Designer.app` + `equinox.launcher.cocoa.macosx.x86_64` | native arm64 launcher from Eclipse 4.20 (`eclipse` as `Designer`, fragment `equinox.launcher.cocoa.macosx.aarch64_1.2.200`, launcher jar 1.6.200), platform archive pinned SHA-512; `Designer.app` otherwise as the original, signed ad hoc |
 | FormBuilder | Electron 23.0.0 x86_64 | Electron 23.0.0 arm64, app content unchanged (see below) |
 
@@ -60,6 +60,15 @@ How we get there, step by step: see `METHOD.md` in the repository root.
   `NoClassDefFoundError: org/eclipse/swt/custom/TableTreeItem`. The fragment adds
   the missing classes back; the script takes them unchanged from the source
   installation's SWT x86_64 jar (open source, EPL).
+- **SWT bug fix `-treefix1`**: SWT 3.116.100 crashes on current macOS when an
+  expanded node in the Outline view is collapsed with the Left arrow key
+  (`EXC_BAD_ACCESS` in `-[NSOutlineView rowForItem:]` from
+  `Tree.drawInteriorWithFrame_inView`; a cell copy holds a pointer to a tree item
+  that was already freed). The bug is in current SWT too. The script therefore
+  rebuilds the fragment from the SWT sources with `scripts/swt-patches/*.patch`
+  (version `…v20210602-2209-treefix1`, only SWT changed). Details, a reproducer
+  without Designer and the upstream status: `scripts/swt-patches/README.md`.
+  `--no-swt-patches` keeps the original.
 - With a new Designer version: if it ships its own SWT or Eclipse bundles, the
   script stops (see above). After the first start, check the log for
   `NoClassDefFoundError`, `NoSuchMethodError` and `UnsatisfiedLinkError`.

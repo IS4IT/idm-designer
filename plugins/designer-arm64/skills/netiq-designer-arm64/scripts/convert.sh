@@ -2,7 +2,7 @@
 # convert.sh - Builds a native arm64 copy from an x86_64 Designer installation
 # on macOS. The source is only read.
 #
-#   convert.sh [--force] [--jdk <zulu.tar.gz>] [--no-formbuilder] <x86-installation> <target>
+#   convert.sh [--force] [--jdk <zulu.tar.gz>] [--no-formbuilder] [--no-swt-patches] <x86-installation> <target>
 #
 # Example:
 #   convert.sh ~/Applications/Designer ~/Applications/Designer-arm64
@@ -17,19 +17,23 @@
 #      replaces the x86_64 launcher fragment with the arm64 fragment and the
 #      launcher jar from Eclipse 4.20, and builds the TableTree compatibility
 #      fragment from the source's SWT x86_64 jar.
-#   4. Creates jre/ (Zulu 8 arm64) and builds Designer.app from the original
+#   4. Rebuilds the SWT fragment with the bug fixes from swt-patches/
+#      (version ...-treefix1, see swt-patches/README.md). If that fails, the
+#      unchanged fragment stays.
+#   5. Creates jre/ (Zulu 8 arm64) and builds Designer.app from the original
 #      with the native arm64 launcher from Eclipse 4.20, signed ad hoc.
 #      Designer.ini then lives in Designer.app/Contents/Eclipse/ (instead of
 #      Contents/MacOS/); -startup, --launcher.library and -vm are set, JDWP is
 #      restricted to 127.0.0.1. The original's Finder icon (app and install
 #      folder) is carried over after signing.
-#   5. Switches FormBuilder (Electron app for workflow forms) to the arm64
+#   6. Switches FormBuilder (Electron app for workflow forms) to the arm64
 #      Electron runtime of the same version. app.asar and the app's files stay
 #      unchanged. If this fails, the x86 FormBuilder stays.
 #
 # --force           continue even with untested SWT/JFace versions
 # --jdk             use a local Zulu archive instead of downloading (checksum must match)
 # --no-formbuilder  don't convert FormBuilder
+# --no-swt-patches  leave the SWT fragment unchanged (without bug fixes)
 
 set -euo pipefail
 
@@ -62,7 +66,7 @@ info() { echo "==> $*"; }
 warn() { echo "WARNING: $*" >&2; }
 
 usage() {
-  sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,36p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
@@ -108,10 +112,13 @@ one_match() {  # <dir> <regex>: exactly one entry, otherwise empty
 FORCE=0
 JDK_TGZ=""
 FORMBUILDER=1
+SWT_PATCHES=1
+HERE="$(cd "$(dirname "$0")" && pwd)"
 while [ $# -gt 0 ]; do
   case "$1" in
     --force) FORCE=1; shift ;;
     --no-formbuilder) FORMBUILDER=0; shift ;;
+    --no-swt-patches) SWT_PATCHES=0; shift ;;
     --jdk) [ $# -ge 2 ] || die "--jdk needs a path"; JDK_TGZ="$2"; shift 2 ;;
     -h|--help) usage 0 ;;
     -*) die "Unknown option: $1" ;;
@@ -254,6 +261,20 @@ esac
 if [ -d "$SRC/jre/jre/lib/endorsed" ]; then
   mkdir -p "$DST/jre/jre/lib/endorsed"
   cp "$SRC"/jre/jre/lib/endorsed/*.jar "$DST/jre/jre/lib/endorsed/" 2>/dev/null || true
+fi
+
+# --- SWT bug fixes (needs javac from jre/) ------------------------------------
+if [ $SWT_PATCHES -eq 1 ]; then
+  info "Building SWT fragment with bug fixes"
+  SWT_FRAG_JAR="$DP/org.eclipse.swt.cocoa.macosx.aarch64_${SWT_VER}.${SWT_QUAL}.jar"
+  if "$HERE/swt-patches/build-swt-fragment.sh" "$DP/org.eclipse.swt_${SWT_VER}.${SWT_QUAL}.jar" \
+       "$SWT_FRAG_JAR" "$DST/jre/bin" "$TMP/swt-patched"; then
+    # Never two fragments of the same name in plugins/: both would attach
+    rm -f "$SWT_FRAG_JAR"
+    mv "$TMP"/swt-patched/org.eclipse.swt.cocoa.macosx.aarch64_*.jar "$DP/"
+  else
+    warn "SWT bug fixes not built, the unchanged SWT fragment stays (collapsing a tree node with the keyboard may crash)"
+  fi
 fi
 
 # --- Designer.app -------------------------------------------------------------

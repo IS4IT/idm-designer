@@ -1,0 +1,91 @@
+# SWT bug fixes for the arm64 copy
+
+SWT is open source (EPL-2.0). The patches here change only SWT, no OpenText code.
+`build-swt-fragment.sh` downloads the SWT 3.116.100 sources from Maven Central
+(pinned SHA-256), applies every `*.patch`, compiles the changed classes with
+javac 8 and builds the fragment
+`org.eclipse.swt.cocoa.macosx.aarch64_3.116.100.v20210602-2209-treefix1.jar`
+from them (the Eclipse signature is removed because it no longer matches).
+`convert.sh` runs the script after installing the JRE; `--no-swt-patches` keeps
+the original fragment.
+
+Never leave both fragments in `plugins/`: OSGi would attach both to the host.
+After swapping them, start Designer once with `-clean`.
+
+To patch an existing arm64 copy by hand:
+
+```bash
+I=~/Applications/Designer-arm64
+./build-swt-fragment.sh $I/plugins/org.eclipse.swt_3.116.100.v20210602-2209.jar \
+  $I/plugins/org.eclipse.swt.cocoa.macosx.aarch64_3.116.100.v20210602-2209.jar \
+  $I/jre/bin /tmp/swt-out
+mkdir -p $I/swt-orig
+mv $I/plugins/org.eclipse.swt.cocoa.macosx.aarch64_3.116.100.v20210602-2209.jar $I/swt-orig/
+cp /tmp/swt-out/*.jar $I/plugins/
+$I/Designer.app/Contents/MacOS/Designer -clean
+```
+
+## tree-stale-cell.patch: crash when collapsing with the keyboard
+
+**Symptom (Designer):** in the Outline view, collapse an expanded driver with the
+Left arrow key: Designer disappears at once. With the mouse it doesn't happen,
+and expanding with Right doesn't either.
+
+**Crash signature** (macOS crash report, main thread):
+
+```
+EXC_BAD_ACCESS (SIGABRT after SIGSEGV), KERN_INVALID_ADDRESS, sometimes "possible pointer authentication failure"
+Foundation  probeGC
+Foundation  -[NSConcreteMapTable objectForKey:]
+AppKit      -[NSOutlineView rowForItem:]
+libswt-pi-cocoa  OS.objc_msgSend(JJJ)
+  (Java) org.eclipse.swt.widgets.Tree.drawInteriorWithFrame_inView
+libswt-pi-cocoa  proc_CALLBACK_drawInteriorWithFrame_inView
+AppKit      -[NSTextFieldCell drawWithFrame:inView:]
+AppKit      -[NSWrapperCellView drawRect:]
+...         CA::Transaction::flush (drawing during the Core Animation commit)
+```
+
+**Cause (SWT):** `Tree.outlineView_willDisplayCell_forTableColumn_item` stores
+the raw pointer of the `SWTTreeItem` in the data cell's `SWT_ROW` ivar. Recent
+AppKit versions wrap cell-based outline views in `NSWrapperCellView`s and draw
+them later, during the Core Animation commit, using a copy of the cell. If an
+item is disposed in the meantime, `TreeItem.releaseHandle()` releases its handle
+via `autorelease`; after the next pool drain, `SWT_ROW` in the cell copy points
+to freed memory. `Tree.drawInteriorWithFrame_inView` sends that pointer to
+`-[NSOutlineView rowForItem:]` (and `Tree.cellSize` to `display.getWidget()`),
+which crashes. It triggers reliably when a program disposes children in a
+`Collapse` listener under `setRedraw(false)`: SWT then doesn't reload the outline
+view (`reloadPending`), but AppKit keeps drawing the old rows.
+
+The code is unchanged in current SWT `master`, so a newer SWT release doesn't fix it.
+
+**Fix:** `TreeItem` keeps a set of handle ids that haven't been deallocated yet
+(added in `register()`, removed in `dealloc`). `Tree` checks an id from `SWT_ROW`
+against this set before sending it a message, and otherwise skips drawing or
+measuring. Everything runs on the UI thread, so no locking is needed. If an
+address is reused for a new item, that's harmless: the object is alive, and
+`rowForItem:` returns a real row or -1.
+
+**Reproducible without Designer:** `TreeCollapseCrash.java` (in this folder). A
+tree whose `Collapse` listener disposes the children under `setRedraw(false)`;
+with `auto` the program creates the arrow key events itself (CGEvent →
+`NSApp sendEvent:`, no Accessibility permission needed).
+
+```bash
+J=~/Applications/Designer-arm64/jre/bin
+FRAG=$(ls ~/Applications/Designer-arm64/plugins/org.eclipse.swt.cocoa.macosx.aarch64_*.jar)
+$J/javac -cp $FRAG TreeCollapseCrash.java
+$J/java -XstartOnFirstThread -cp $FRAG:. TreeCollapseCrash auto redraw
+```
+
+Result on 2026-12-04 (macOS 27.2, Zulu 8u514 aarch64): the original fragment
+crashed in 3 of 3 runs with the same stack; `-treefix1` survived 3 of 3 runs and
+all other modes (`children`, `rebuild`, `asyncrebuild`, `redrawrebuild`).
+
+### Upstream
+
+| Date | Status |
+|---|---|
+| 2026-12-04 | No issue or PR about this crash found in `eclipse-platform/eclipse.platform.swt` (searched: `rowForItem`, `drawInteriorWithFrame_inView`, `SWT_ROW`, `NSWrapperCellView`, Tree crash on collapse). Related, but a different symptom: [#2194](https://github.com/eclipse-platform/eclipse.platform.swt/issues/2194) (NPE in `Tree.checkData` from stale item ids in `NSOutlineView` callbacks, no reproducer, open). |
+| | No issue planned: too much effort for a bug that has apparently gone unnoticed so far. |
