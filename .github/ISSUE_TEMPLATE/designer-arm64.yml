@@ -1,0 +1,38 @@
+name: Designer on Apple Silicon / sitelistfix problem
+description: The arm64 conversion or the sitelistfix plug-in does not work as expected
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - arm64 conversion (convert.sh)
+        - sitelistfix
+    validations:
+      required: true
+  - type: input
+    id: designer
+    attributes:
+      label: Designer version and patch level
+      placeholder: Designer for Identity Manager 4.9.0 Patch 2
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: macOS 15.1 on an M3 Mac
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Output or log excerpt
+      description: Please remove anything confidential before posting.
+      render: text
