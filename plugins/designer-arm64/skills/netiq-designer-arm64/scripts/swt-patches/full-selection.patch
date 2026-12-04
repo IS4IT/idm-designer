@@ -1,0 +1,13 @@
+--- a/org/eclipse/swt/graphics/TextLayout.java
++++ b/org/eclipse/swt/graphics/TextLayout.java
+@@ -493,7 +493,9 @@
+ 				NSRect bounds = lineBounds[lineBounds.length - 1];
+ 				rect.x = pt.x + bounds.x + bounds.width;
+ 				rect.y = y + bounds.y;
+-				rect.width = (flags & SWT.FULL_SELECTION) != 0 ? 0x7fffffff : bounds.height / 3;
++				// 0x7fffffff makes Core Graphics drop the whole selection path (nothing is
++				// filled on fully selected lines); a width larger than any screen is enough
++				rect.width = (flags & SWT.FULL_SELECTION) != 0 ? 0x7fff : bounds.height / 3;
+ 				rect.height = Math.max(bounds.height, ascent + descent);
+ 				path.appendBezierPathWithRect(rect);
+ 			}

@@ -1,0 +1,23 @@
+/* Syntax colors for the WST XML editor (used by Designer's XML/XSLT source editor)
+   on the dark editor background. Format: foreground | background | bold [| italic] */
+IEclipsePreferences#org-eclipse-wst-xml-ui {
+	preferences:
+		'tagBorder=#9AA5B1 | null | false'
+		'tagName=#6CB4EE | null | false'
+		'tagAttributeName=#E0C27A | null | false'
+		'tagAttributeEquals=#D9E8F7 | null | false'
+		'tagAttributeValue=#A5D38A | null | false'
+		'commentBorder=#7F9F7F | null | false | true'
+		'commentText=#7F9F7F | null | false | true'
+		'declBoder=#9AA5B1 | null | false'
+		'piBorder=#9AA5B1 | null | false'
+		'piContent=#C9A0DC | null | false'
+		'doctypeName=#C9A0DC | null | false'
+		'doctypeExternalPubref=#A5D38A | null | false'
+		'doctypeExtrenalSysref=#A5D38A | null | false'
+		'doctypeExternalId=#C9A0DC | null | false'
+		'xmlContent=#D9E8F7 | null | false'
+		'cdataBorder=#9AA5B1 | null | false'
+		'cdataText=#D8D8A8 | null | false'
+		'entityReference=#F0A070 | null | false'
+}

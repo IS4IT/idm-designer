@@ -17,7 +17,7 @@ The original installation stays untouched and remains your fallback.
   contains and distributes no OpenText software.
 - **Do not redistribute the converted installation** (not as a zip, not via
   shares): it contains OpenText software. Everyone builds their own copy.
-- The open source components (Azul Zulu, Eclipse SWT, Electron) are downloaded
+- The open source components (Azul Zulu, Eclipse SWT and themes, Electron) are downloaded
   directly from their publishers, verified by SHA-256, and are subject to their
   respective licenses.
 - OpenText, NetIQ, Micro Focus, Identity Manager and Designer are trademarks of
@@ -42,6 +42,15 @@ clones and needs little extra disk space. Run `convert.sh --help` for options.
 How it works, which versions it was used with, how to rebuild after a Designer
 patch and which log messages are harmless: see
 [`SKILL.md`](plugins/designer-arm64/skills/netiq-designer-arm64/SKILL.md).
+
+## Dark mode
+
+Unlike the x86 original, the arm64 copy follows macOS dark mode. `convert.sh`
+therefore adds the Eclipse themes, which Designer lacks, and a small plugin that
+keeps Designer's own editors readable with the Eclipse Dark theme (Policy
+Builder, Argument Builder, XML/XSLT colors). Choose Preferences → General →
+Appearance → Theme: **Dark**. Details:
+[`darktheme/README.md`](plugins/designer-arm64/skills/netiq-designer-arm64/scripts/darktheme/README.md).
 
 ## Faster startup after patches (all platforms)
 

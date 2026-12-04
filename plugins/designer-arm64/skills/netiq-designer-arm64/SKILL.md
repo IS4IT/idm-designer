@@ -6,8 +6,10 @@ description: >
   user wants to start Designer on an M-series Mac, asks what happens to Designer
   when macOS drops Rosetta / x86 apps (macOS 28), starts Designer with an arm64
   JRE and gets SWT or UnsatisfiedLinkError failures, FormBuilder doesn't start on
-  the Mac, or wants to rebuild an existing arm64 copy after a Designer patch.
-version: 1.3.1
+  the Mac, wants to rebuild an existing arm64 copy after a Designer patch, or the
+  arm64 copy looks wrong in macOS dark mode (unreadable Policy Builder, Argument
+  Builder or XSLT colors).
+version: 1.4.0
 ---
 
 # Designer natively on Apple Silicon (arm64)
@@ -44,7 +46,7 @@ places, which the script converts:
 | Part | x86 installation | arm64 copy |
 |---|---|---|
 | JRE | Zulu 8 x86_64 | Zulu 8 aarch64 (8u514), pinned SHA-256 |
-| SWT | host `org.eclipse.swt_3.103.1` + fragment `cocoa.macosx.x86_64_3.106.2` | SWT **3.116.100** host + `cocoa.macosx.aarch64` from Maven Central, pinned SHA-256; fragment rebuilt with a bug fix (`-treefix1`, see below) |
+| SWT | host `org.eclipse.swt_3.103.1` + fragment `cocoa.macosx.x86_64_3.106.2` | SWT **3.116.100** host + `cocoa.macosx.aarch64` from Maven Central, pinned SHA-256; fragment rebuilt with two bug fixes (`-fixes2`, see below) |
 | Launcher | native `Designer.app` + `equinox.launcher.cocoa.macosx.x86_64` | native arm64 launcher from Eclipse 4.20 (`eclipse` as `Designer`, fragment `equinox.launcher.cocoa.macosx.aarch64_1.2.200`, launcher jar 1.6.200), platform archive pinned SHA-512; `Designer.app` otherwise as the original, signed ad hoc |
 | FormBuilder | Electron 23.0.0 x86_64 | Electron 23.0.0 arm64, app content unchanged (see below) |
 
@@ -60,15 +62,20 @@ How we get there, step by step: see `METHOD.md` in the repository root.
   `NoClassDefFoundError: org/eclipse/swt/custom/TableTreeItem`. The fragment adds
   the missing classes back; the script takes them unchanged from the source
   installation's SWT x86_64 jar (open source, EPL).
-- **SWT bug fix `-treefix1`**: SWT 3.116.100 crashes on current macOS when an
-  expanded node in the Outline view is collapsed with the Left arrow key
-  (`EXC_BAD_ACCESS` in `-[NSOutlineView rowForItem:]` from
-  `Tree.drawInteriorWithFrame_inView`; a cell copy holds a pointer to a tree item
-  that was already freed). The bug is in current SWT too. The script therefore
-  rebuilds the fragment from the SWT sources with `scripts/swt-patches/*.patch`
-  (version `…v20210602-2209-treefix1`, only SWT changed). Details, a reproducer
-  without Designer and the upstream status: `scripts/swt-patches/README.md`.
-  `--no-swt-patches` keeps the original.
+- **SWT bug fixes `-fixes2`**: two bugs in SWT 3.116.100 on current macOS,
+  both still in current SWT. The script rebuilds the fragment from the SWT
+  sources with `scripts/swt-patches/*.patch` (version
+  `…v20210602-2209-fixes2`, only SWT changed; up to 2026-12-04 `-treefix1` with
+  the first fix only):
+  - Collapsing an expanded node in the Outline view with the Left arrow key
+    crashes Designer (`EXC_BAD_ACCESS` in `-[NSOutlineView rowForItem:]` from
+    `Tree.drawInteriorWithFrame_inView`; a cell copy holds a pointer to a tree
+    item that was already freed).
+  - Selections in text editors (DirXML Script source, XSLT, ECMAScript) are
+    invisible over the text: with `SWT.FULL_SELECTION`, `TextLayout.draw`
+    fills a path with a `0x7fffffff`-wide rectangle, which Core Graphics drops.
+  Details, reproducers without Designer and the upstream status:
+  `scripts/swt-patches/README.md`. `--no-swt-patches` keeps the original.
 - With a new Designer version: if it ships its own SWT or Eclipse bundles, the
   script stops (see above). After the first start, check the log for
   `NoClassDefFoundError`, `NoSuchMethodError` and `UnsatisfiedLinkError`.
@@ -87,6 +94,35 @@ How we get there, step by step: see `METHOD.md` in the repository root.
   converted.
 - Tested: standalone start of the converted FormBuilder. Not tested: starting it
   from a workflow.
+
+### Dark mode
+
+- The arm64 copy follows macOS dark mode; the x86 original never did. macOS
+  decides by the SDK the main executable was built with: the Eclipse 4.4
+  launcher predates macOS 10.14, so macOS always drew it light; the Eclipse 4.20
+  launcher (SDK 11.1) opts in. SWT 3.116 then draws native controls dark while
+  Designer still sets light colors directly, which gives a mixed, partly
+  unreadable palette.
+- Designer ships without the Eclipse themes (its product asks for the theme
+  engine, but `org.eclipse.ui.themes` is missing), so there is no Dark theme to
+  choose. The script adds the themes of Eclipse 4.20 (same release as SWT and
+  the launcher, pinned SHA-256), adapted for Luna by
+  `scripts/darktheme/adapt-themes.sh` (version `…-designer3`: no `unset`, no
+  4.5 pseudo-class on the preference blocks, no 10.11–10.13 entry, unsigned).
+- It patches Designer's tab renderer (`org.eclipse.e4.ui.workbench.renderers.swt`,
+  `scripts/darktheme/build-renderer.sh`, version `…-designer1`): Eclipse 4.4
+  fills a hovered tab with hard-coded white, which no theme can change.
+- It also builds the plugin `designer.darktheme.fixes` from `scripts/darktheme/`
+  with javac from the new `jre/`: XML/XSLT syntax colors for a dark background,
+  a readable Policy Builder (kept in the light appearance inside the dark
+  window, text and icon boxes corrected), and a readable Argument Builder.
+  Details: `scripts/darktheme/README.md`.
+- The user picks the theme: Preferences → General → Appearance → Theme: Dark,
+  then restart. `--no-dark-theme` adds neither jar. If the plugin build fails,
+  the script only warns and adds the themes alone.
+- Forcing light mode for Designer only (`defaults write com.netiq.designer.arm64
+  NSRequiresAquaSystemAppearance -bool yes`) is the alternative without the
+  plugin; it turns menus, dialogs and scrollbars light again.
 
 ## How Claude should proceed
 
@@ -139,7 +175,8 @@ have the user confirm both paths before starting:
    if its conversion fails, the script only warns and builds the rest anyway.
 3. Start: `open ~/Applications/Designer-arm64/Designer.app`. Designer starts as
    usual, with its splash screen and a bouncing Dock icon; the JVM runs inside
-   the Designer process.
+   the Designer process. In macOS dark mode, choose Preferences → General →
+   Appearance → Theme: Dark once and restart (see Dark mode above).
 4. Log: `<workspace>/.metadata/.log`, as with the original. Look for
    `NoClassDefFoundError`, `NoSuchMethodError`, `UnsatisfiedLinkError`.
 

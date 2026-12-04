@@ -2,7 +2,7 @@
 # convert.sh - Builds a native arm64 copy from an x86_64 Designer installation
 # on macOS. The source is only read.
 #
-#   convert.sh [--force] [--jdk <zulu.tar.gz>] [--no-formbuilder] [--no-swt-patches] <x86-installation> <target>
+#   convert.sh [--force] [--jdk <zulu.tar.gz>] [--no-formbuilder] [--no-swt-patches] [--no-dark-theme] <x86-installation> <target>
 #
 # Example:
 #   convert.sh ~/Applications/Designer ~/Applications/Designer-arm64
@@ -18,7 +18,7 @@
 #      launcher jar from Eclipse 4.20, and builds the TableTree compatibility
 #      fragment from the source's SWT x86_64 jar.
 #   4. Rebuilds the SWT fragment with the bug fixes from swt-patches/
-#      (version ...-treefix1, see swt-patches/README.md). If that fails, the
+#      (version ...-fixes2, see swt-patches/README.md). If that fails, the
 #      unchanged fragment stays.
 #   5. Creates jre/ (Zulu 8 arm64) and builds Designer.app from the original
 #      with the native arm64 launcher from Eclipse 4.20, signed ad hoc.
@@ -31,11 +31,22 @@
 #   6. Switches FormBuilder (Electron app for workflow forms) to the arm64
 #      Electron runtime of the same version. app.asar and the app's files stay
 #      unchanged. If this fails, the x86 FormBuilder stays.
+#   7. Adds dark mode support (the arm64 copy follows macOS dark mode, the x86
+#      original never did): the Eclipse themes of Eclipse 4.20 (pinned
+#      SHA-256), which Designer lacks, adapted for Designer's Eclipse 4.4 by
+#      darktheme/adapt-themes.sh, the tab renderer patched so a hovered tab
+#      isn't white (darktheme/build-renderer.sh), and the plugin
+#      designer.darktheme.fixes built from darktheme/ (readable Policy Builder,
+#      Argument Builder and XML/XSLT colors with the Dark theme, see
+#      darktheme/README.md). Choose the theme in
+#      Preferences > General > Appearance. If one part fails, the script only
+#      warns and adds the others.
 #
 # --force           continue even with untested SWT/JFace versions
 # --jdk             use a local Zulu archive instead of downloading (checksum must match)
 # --no-formbuilder  don't convert FormBuilder
 # --no-swt-patches  leave the SWT fragment unchanged (without bug fixes)
+# --no-dark-theme   don't add the Eclipse themes and the dark mode fixes
 # --keep-bundle-id  keep the original's bundle ID (org.eclipse.platform.ide),
 #                   e.g. for scripts that address the app by it
 
@@ -59,6 +70,12 @@ ECLIPSE_SHA512="79381a6e03e008301e82c882d8706fc4a35ed9a7e1538e8deecc705845cc85ab
 LAUNCHER_JAR="org.eclipse.equinox.launcher_1.6.200.v20210416-2027.jar"
 LAUNCHER_FRAG="org.eclipse.equinox.launcher.cocoa.macosx.aarch64_1.2.200.v20210527-0259"
 
+# Eclipse themes (incl. Dark) from Eclipse 4.20 (same release as SWT and the
+# launcher), adapted for Luna by darktheme/adapt-themes.sh
+THEMES_JAR="org.eclipse.ui.themes_1.2.1400.v20210315-1604.jar"
+THEMES_URL="https://download.eclipse.org/eclipse/updates/4.20/R-4.20-202106111600/plugins/${THEMES_JAR}"
+THEMES_SHA256="ef298ea18df5b0830db172895273d8a1f01ece616d359855d8ad317a263963ab"
+
 # Own bundle ID for the arm64 copy (--keep-bundle-id keeps the original's)
 BUNDLE_ID="com.netiq.designer.arm64"
 
@@ -73,7 +90,7 @@ info() { echo "==> $*"; }
 warn() { echo "WARNING: $*" >&2; }
 
 usage() {
-  sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,51p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
@@ -120,6 +137,7 @@ FORCE=0
 JDK_TGZ=""
 FORMBUILDER=1
 SWT_PATCHES=1
+DARK_THEME=1
 KEEP_BUNDLE_ID=0
 HERE="$(cd "$(dirname "$0")" && pwd)"
 while [ $# -gt 0 ]; do
@@ -127,6 +145,7 @@ while [ $# -gt 0 ]; do
     --force) FORCE=1; shift ;;
     --no-formbuilder) FORMBUILDER=0; shift ;;
     --no-swt-patches) SWT_PATCHES=0; shift ;;
+    --no-dark-theme) DARK_THEME=0; shift ;;
     --keep-bundle-id) KEEP_BUNDLE_ID=1; shift ;;
     --jdk) [ $# -ge 2 ] || die "--jdk needs a path"; JDK_TGZ="$2"; shift 2 ;;
     -h|--help) usage 0 ;;
@@ -201,6 +220,9 @@ else
   download "$ZULU_URL" "$TMP/jdk.tar.gz" "$ZULU_SHA256"
 fi
 download "$ECLIPSE_URL" "$TMP/eclipse.tar.gz" "$ECLIPSE_SHA512"
+if [ $DARK_THEME -eq 1 ]; then
+  download "$THEMES_URL" "$TMP/$THEMES_JAR" "$THEMES_SHA256"
+fi
 mkdir -p "$TMP/eclipse"
 tar -xzf "$TMP/eclipse.tar.gz" -C "$TMP/eclipse" \
   "Eclipse.app/Contents/MacOS/eclipse" \
@@ -282,7 +304,37 @@ if [ $SWT_PATCHES -eq 1 ]; then
     rm -f "$SWT_FRAG_JAR"
     mv "$TMP"/swt-patched/org.eclipse.swt.cocoa.macosx.aarch64_*.jar "$DP/"
   else
-    warn "SWT bug fixes not built, the unchanged SWT fragment stays (collapsing a tree node with the keyboard may crash)"
+    warn "SWT bug fixes not built, the unchanged SWT fragment stays (collapsing a tree node with the keyboard may crash, selections in text editors may be invisible)"
+  fi
+fi
+
+# --- Dark mode (needs javac from jre/ and the arm64 SWT) ----------------------
+# The arm64 launcher lets macOS draw Designer in dark mode (the x86 original was
+# always light). Add the Eclipse themes Designer lacks, plus the fixes for
+# Designer's own editors (see darktheme/README.md).
+if [ $DARK_THEME -eq 1 ]; then
+  info "Adding the Eclipse themes (4.20, adapted) and the dark mode fixes"
+  # Singleton bundle: replace any themes version (Designer normally has none)
+  if "$HERE/darktheme/adapt-themes.sh" "$TMP/$THEMES_JAR" "$DST/jre/bin" "$TMP/themes" >/dev/null; then
+    rm -f "$DP"/org.eclipse.ui.themes_*.jar
+    rm -rf "$DP"/org.eclipse.ui.themes_*/
+    mv "$TMP"/themes/org.eclipse.ui.themes_*.jar "$DP/"
+  else
+    warn "Eclipse themes not adapted; no Dark theme to choose"
+  fi
+  # Tab renderer: Eclipse 4.4 fills a hovered tab white, also in the Dark theme
+  if "$HERE/darktheme/build-renderer.sh" "$DST" "$TMP/renderer" >/dev/null; then
+    rm -f "$DP/org.eclipse.e4.ui.workbench.renderers.swt_0.12.1.v20140903-1023.jar"
+    mv "$TMP"/renderer/org.eclipse.e4.ui.workbench.renderers.swt_*.jar "$DP/"
+  else
+    warn "Tab renderer not patched; a hovered tab turns white in the Dark theme"
+  fi
+  # Singleton bundle: never two versions in plugins/ (e.g. one taken over from the source)
+  rm -f "$DP"/designer.darktheme.fixes_*.jar
+  if "$HERE/darktheme/build.sh" "$DST" "$TMP/darktheme" >/dev/null; then
+    mv "$TMP"/darktheme/designer.darktheme.fixes_*.jar "$DP/"
+  else
+    warn "Dark mode fixes not built; the Eclipse Dark theme is available, but parts of the Policy Builder may be unreadable with it"
   fi
 fi
 
@@ -418,6 +470,11 @@ Start:    open "$DST/Designer.app"
 Options:  $INI
           (new location: Contents/Eclipse/ instead of Contents/MacOS/)
 Log:      <workspace>/.metadata/.log
+EOF
+if [ $DARK_THEME -eq 1 ]; then
+  echo "Theme:    for macOS dark mode, choose Preferences > General > Appearance > Theme: Dark"
+fi
+cat <<EOF
 
 After editing the ini, "codesign --verify" reports the signature as invalid;
 Designer still starts. To sign again if needed (codesign rejects the Finder

@@ -1,0 +1,29 @@
+/* Designer's Policy Builder paints fixed light backgrounds (com.novell.core.CoreColors),
+   but leaves most label text at the system color, which is white in macOS dark mode.
+   Force dark text inside the policy builder's own widgets so it stays readable. */
+OverviewEditorBase Label, OverviewEditorBase CLabel, OverviewEditorBase Button, OverviewEditorBase Link,
+RuleInlineEditor Label, RuleInlineEditor CLabel, RuleInlineEditor Button, RuleInlineEditor Link,
+ConditionEditor Label, ConditionEditor CLabel, ConditionEditor Button, ConditionEditor Link,
+ActionEditor Label, ActionEditor CLabel, ActionEditor Button, ActionEditor Link,
+SummaryComp Label, SummaryComp CLabel, SummaryComp Button, SummaryComp Link,
+ContinueConditionComp Label, ContinueConditionComp Button,
+ContinueActionComp Label, ContinueActionComp Button,
+RuleWidget Label, RuleWidget CLabel, RuleWidget Link,
+ConditionWidget Label, ConditionWidget CLabel, ConditionWidget Link,
+ActionWidget Label, ActionWidget CLabel, ActionWidget Link,
+LabelWidget Label,
+ConditionBuilderWidget Label, ActionBuilderWidget Label, GroupBuilderWidget Label {
+	color: #1E1E1E;
+}
+
+/* And/Or button in condition rows: keep the condition row color when the theme re-applies styles. */
+ConjunctionWidget > Button {
+	background-color: #E0E0C2;
+	color: #000000;
+}
+
+/* Argument Builder expression tree: Designer paints the text in black itself, so keep the tree white. */
+Shell ArgBuilderComp > ArgExpressionViewer > Tree {
+	background-color: #FFFFFF;
+	color: #000000;
+}

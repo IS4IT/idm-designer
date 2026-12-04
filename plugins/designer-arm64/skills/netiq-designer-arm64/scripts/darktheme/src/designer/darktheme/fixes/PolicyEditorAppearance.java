@@ -1,0 +1,420 @@
+package designer.darktheme.fixes;
+
+import org.eclipse.swt.SWT;
+import org.eclipse.swt.graphics.Color;
+import org.eclipse.swt.graphics.RGB;
+import org.eclipse.swt.internal.cocoa.NSAppearance;
+import org.eclipse.swt.internal.cocoa.NSString;
+import org.eclipse.swt.internal.cocoa.OS;
+import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Control;
+import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.Listener;
+import org.eclipse.swt.widgets.Shell;
+import org.eclipse.ui.IStartup;
+import org.eclipse.ui.PlatformUI;
+
+/**
+ * Keeps Designer's own editors readable in macOS dark mode with the Eclipse Dark theme.
+ *
+ * Policy Builder (main window): it paints a fixed light palette but uses native controls
+ * and system colors for the rest, which gives white text on light rows and black
+ * toolbar/icon boxes in dark mode. This keeps the Policy Builder area in the light (Aqua)
+ * appearance and replaces dark system and theme colors there with the row colors.
+ * Only active when macOS is in dark mode.
+ *
+ * Argument Builder (dialog): keeps the expression tree white (Designer paints its text
+ * in black) and gives the Editor panel the dark color of the dialog around it.
+ *
+ * Every fix is wrapped so that a failure can never break Designer. Uses SWT cocoa
+ * internals (NSAppearance), so it only builds against the macOS SWT fragment.
+ */
+public class PolicyEditorAppearance implements IStartup, Listener {
+
+    private static final String PB_PREFIX = "com.novell.idm.policybuilder.";
+    private static final String KEY_IN_PB = "designer.darktheme.fixes.inPB";
+    private static final String KEY_AQUA = "designer.darktheme.fixes.aqua";
+
+    private Display display;
+    private Color lightFg;
+    private Color lightWidgetBg;
+    private Color lightListBg;
+    private NSAppearance aqua;
+
+    @Override
+    public void earlyStartup() {
+        final Display d = PlatformUI.getWorkbench().getDisplay();
+        d.asyncExec(new Runnable() {
+            @Override
+            public void run() {
+                install(d);
+            }
+        });
+    }
+
+    void install(Display d) {
+        display = d;
+        lightFg = new Color(d, 0, 0, 0);
+        lightWidgetBg = new Color(d, 236, 236, 236);
+        lightListBg = new Color(d, 255, 255, 255);
+        aqua = NSAppearance.appearanceNamed(NSString.stringWith("NSAppearanceNameAqua"));
+        try {
+            DarkScrollerKnobs.install();
+        } catch (Throwable t) {
+            // scroll bars keep the native knob
+        }
+        // Listener (not filter) for Skin, so it runs after the CSS engine has styled the widget.
+        d.addListener(SWT.Skin, this);
+        // Filter for Paint, so colors are corrected before the widget's own paint code runs
+        // (Designer resets text colors on enable/disable).
+        d.addFilter(SWT.Paint, this);
+        // Editors restored at startup already exist.
+        for (Shell s : d.getShells()) {
+            walk(s);
+        }
+        try {
+            DarkScrollerKnobs.refresh(d);
+        } catch (Throwable t) {
+            // knobs update on the next redraw
+        }
+    }
+
+    private void walk(Control c) {
+        try {
+            fix(c);
+        } catch (Throwable t) {
+            // ignore
+        }
+        if (c instanceof Composite) {
+            for (Control child : ((Composite) c).getChildren()) {
+                walk(child);
+            }
+        }
+    }
+
+    @Override
+    public void handleEvent(Event e) {
+        if (e.widget instanceof Control) {
+            try {
+                fixArgumentBuilderTree((Control) e.widget);
+                fixArgumentEditorPanel((Control) e.widget);
+                fix((Control) e.widget);
+            } catch (Throwable t) {
+                // Never let a cosmetic fix break Designer.
+            }
+        }
+    }
+
+    /**
+     * The Argument Builder's expression tree paints its text in hard-coded black (white when
+     * selected), assuming a white tree. The Dark theme makes the tree dark grey, so give this
+     * one tree its white background back. Applies in light and dark mode alike.
+     */
+    private void fixArgumentBuilderTree(Control c) {
+        if (!(c instanceof org.eclipse.swt.widgets.Tree) || c.getParent() == null
+                || !c.getParent().getClass().getName().endsWith(".argbuilder.ArgExpressionViewer")) {
+            return;
+        }
+        if (!c.getBackground().getRGB().equals(lightListBg.getRGB())) {
+            c.setBackground(lightListBg);
+        }
+        if (!c.getForeground().getRGB().equals(lightFg.getRGB())) {
+            c.setForeground(lightFg);
+        }
+    }
+
+    /**
+     * The Argument Builder's Editor panel paints Designer's light palette, while the Dark theme
+     * makes the labels and fields on it dark. Give the panel the dark color of the dialog
+     * around it, so it matches the rest of the dialog. Input fields keep their theme colors.
+     */
+    private void fixArgumentEditorPanel(Control c) {
+        if (c instanceof org.eclipse.swt.widgets.Text || c instanceof org.eclipse.swt.widgets.Combo
+                || c instanceof org.eclipse.swt.custom.CCombo || c instanceof org.eclipse.swt.widgets.List
+                || c instanceof org.eclipse.swt.widgets.Tree || c instanceof org.eclipse.swt.widgets.Table
+                || c instanceof org.eclipse.swt.widgets.Spinner || c instanceof org.eclipse.swt.custom.StyledText) {
+            return;
+        }
+        if (!isLight(c.getBackground().getRGB())) {
+            return;
+        }
+        // Must be inside an ArgTokenEditor, with a dark (themed) container between it and c.
+        Color darkBg = null;
+        boolean inEditor = false;
+        for (Control p = c.getParent(); p != null && !(p instanceof Shell); p = p.getParent()) {
+            if (darkBg == null && hasOwnBackground(p) && !isLight(p.getBackground().getRGB())) {
+                darkBg = p.getBackground();
+            }
+            if (p.getClass().getName().endsWith(".argbuilder.ArgTokenEditor")) {
+                inEditor = true;
+                break;
+            }
+        }
+        if (!inEditor || darkBg == null) {
+            return;
+        }
+        try {
+            c.setBackground(darkBg);
+        } catch (Throwable t) {
+            // Designer override failed; leave it.
+        }
+    }
+
+    private static boolean isPB(Object o) {
+        return o.getClass().getName().startsWith(PB_PREFIX);
+    }
+
+    private boolean inPolicyBuilder(Control c) {
+        Object cached = c.getData(KEY_IN_PB);
+        if (cached instanceof Boolean) {
+            return (Boolean) cached;
+        }
+        boolean in = false;
+        // In a workbench window: the whole Policy Builder. In dialogs (they have a parent
+        // shell and are styled by the Eclipse Dark theme) only the light rule/condition/
+        // action rows, e.g. in the Actions Builder; the Argument Builder has none.
+        boolean dialog = isDialog(c);
+        for (Control p = c; p != null; p = p.getParent()) {
+            if (dialog ? isRowScope(p) : isPB(p)) {
+                in = true;
+                break;
+            }
+        }
+        c.setData(KEY_IN_PB, Boolean.valueOf(in));
+        return in;
+    }
+
+    private static boolean isDialog(Control c) {
+        Shell shell = c.getShell();
+        return shell != null && shell.getParent() != null;
+    }
+
+    /** The light row widgets of the Policy Builder, also used inside the builder dialogs. */
+    private static boolean isRowScope(Object o) {
+        String n = o.getClass().getName();
+        return n.startsWith(ROW_PACKAGE)
+                || (n.startsWith(PB_PREFIX + "internal.builders.") && n.endsWith("BuilderWidget"));
+    }
+
+    private static boolean isLight(RGB rgb) {
+        return (rgb.red * 299 + rgb.green * 587 + rgb.blue * 114) / 1000 > 128;
+    }
+
+    private boolean darkMode() {
+        // In dark mode the system widget text color is light.
+        return isLight(display.getSystemColor(SWT.COLOR_WIDGET_FOREGROUND).getRGB());
+    }
+
+    private void fix(Control c) {
+        if (c == null || c.isDisposed() || c instanceof Shell) {
+            return;
+        }
+        if (!inPolicyBuilder(c) || !darkMode()) {
+            return;
+        }
+        applyAqua(c);
+        applyDarkToDialogEditor(c);
+        fixConjunction(c);
+        if (insideRow(c)) {
+            fixRowControl(c);
+        }
+
+        RGB fg = c.getForeground().getRGB();
+        // White system text, or light theme text (e.g. DARK_FOREGROUND from rules like
+        // "Composite > *") on one of the Policy Builder's light backgrounds: make it black.
+        if (fg.equals(sys(SWT.COLOR_WIDGET_FOREGROUND)) || fg.equals(sys(SWT.COLOR_LIST_FOREGROUND))
+                || (isLight(fg) && isLight(c.getBackground().getRGB()))) {
+            c.setForeground(lightFg);
+        }
+
+        RGB bg = c.getBackground().getRGB();
+        boolean listBg = bg.equals(sys(SWT.COLOR_LIST_BACKGROUND));
+        if (listBg || bg.equals(sys(SWT.COLOR_WIDGET_BACKGROUND)) || isDarkSystemBg(bg)
+                || (!isLight(bg) && insideRow(c))) {
+            Color replacement = null;
+            for (Control p = c.getParent(); p != null && !(p instanceof Shell); p = p.getParent()) {
+                RGB pbg = p.getBackground().getRGB();
+                if (isLight(pbg)) {
+                    replacement = p.getBackground();
+                    break;
+                }
+            }
+            if (replacement == null) {
+                replacement = listBg ? lightListBg : lightWidgetBg;
+            }
+            c.setBackground(replacement);
+        }
+    }
+
+    /**
+     * The And/Or button in a condition row gets a dark background from the Eclipse Dark
+     * theme CSS. Give it the background of its row, like Designer intends.
+     */
+    private void fixConjunction(Control c) {
+        Composite conj = null;
+        if (c.getClass().getName().endsWith(".widgets.ConjunctionWidget")) {
+            conj = (Composite) c;
+        } else if (c.getParent() != null && c.getParent().getClass().getName().endsWith(".widgets.ConjunctionWidget")) {
+            conj = c.getParent();
+        }
+        if (conj == null) {
+            return;
+        }
+        Color rowBg = conj.getBackground();
+        for (Control child : conj.getChildren()) {
+            if (!child.getBackground().getRGB().equals(rowBg.getRGB())) {
+                child.setBackground(rowBg);
+            }
+            if (!child.getForeground().getRGB().equals(lightFg.getRGB())) {
+                child.setForeground(lightFg);
+            }
+        }
+    }
+
+    private static final String KEY_ROW_FIXED = "designer.darktheme.fixes.rowFixed";
+
+    /**
+     * Inside rule/condition/action rows: give native toolbar buttons the light appearance
+     * explicitly, and give containers without their own background the row color, so
+     * SWT's dark-mode default fill does not show.
+     */
+    private void fixRowControl(Control c) {
+        if (!hasOwnBackground(c) && c instanceof Composite && isPlainSwt(c)) {
+            Color rowBg = nearestLightBackground(c);
+            if (rowBg != null) {
+                c.setBackground(rowBg);
+            }
+        }
+        if (c instanceof org.eclipse.swt.widgets.ToolBar && c.getData(KEY_ROW_FIXED) == null) {
+            c.setData(KEY_ROW_FIXED, Boolean.TRUE);
+            setAqua(c.view);
+            for (org.eclipse.swt.widgets.ToolItem item : ((org.eclipse.swt.widgets.ToolBar) c).getItems()) {
+                setAqua(nsField(item, "view"));
+                setAqua(nsField(item, "button"));
+            }
+            c.redraw();
+        }
+    }
+
+    /** Only recolor plain SWT widgets; Designer's own classes override setBackground. */
+    private static boolean isPlainSwt(Control c) {
+        return c.getClass().getName().startsWith("org.eclipse.swt.");
+    }
+
+    private Color nearestLightBackground(Control c) {
+        for (Control p = c.getParent(); p != null && !(p instanceof Shell); p = p.getParent()) {
+            if (hasOwnBackground(p) && isLight(p.getBackground().getRGB())) {
+                return p.getBackground();
+            }
+        }
+        return null;
+    }
+
+    private static boolean hasOwnBackground(Control c) {
+        try {
+            java.lang.reflect.Field f = Control.class.getDeclaredField("background");
+            f.setAccessible(true);
+            return f.get(c) != null;
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    private static org.eclipse.swt.internal.cocoa.NSView nsField(Object o, String name) {
+        try {
+            java.lang.reflect.Field f = o.getClass().getDeclaredField(name);
+            f.setAccessible(true);
+            Object v = f.get(o);
+            return v instanceof org.eclipse.swt.internal.cocoa.NSView ? (org.eclipse.swt.internal.cocoa.NSView) v : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void setAqua(org.eclipse.swt.internal.cocoa.NSView v) {
+        if (v != null && v.id != 0 && aqua != null) {
+            OS.objc_msgSend(v.id, OS.sel_setAppearance_, aqua.id);
+            v.setNeedsDisplay(true);
+        }
+    }
+
+    private static final String ROW_PACKAGE = "com.novell.idm.policybuilder.internal.widgets.";
+    private static final String KEY_IN_ROW = "designer.darktheme.fixes.inRow";
+
+    /**
+     * True for controls inside a rule/group/condition/action row (the light part of the editor).
+     * Dark backgrounds there come from the Eclipse Dark theme CSS and are replaced by the row color.
+     * The policy header (overview, forms) is not a row and stays dark.
+     */
+    private boolean insideRow(Control c) {
+        Object cached = c.getData(KEY_IN_ROW);
+        if (cached instanceof Boolean) {
+            return (Boolean) cached;
+        }
+        boolean in = false;
+        for (Control p = c.getParent(); p != null; p = p.getParent()) {
+            if (p.getClass().getName().startsWith(ROW_PACKAGE)) {
+                in = true;
+                break;
+            }
+        }
+        c.setData(KEY_IN_ROW, Boolean.valueOf(in));
+        return in;
+    }
+
+    /** Dark backgrounds that Designer copied from a parent before it got its light color. */
+    private boolean isDarkSystemBg(RGB bg) {
+        return !isLight(bg) && (bg.equals(sys(SWT.COLOR_WIDGET_BACKGROUND))
+                || bg.equals(sys(SWT.COLOR_LIST_BACKGROUND))
+                || bg.equals(sys(SWT.COLOR_TITLE_INACTIVE_BACKGROUND)));
+    }
+
+    private RGB sys(int id) {
+        return display.getSystemColor(id).getRGB();
+    }
+
+    private static final String KEY_DARK = "designer.darktheme.fixes.dark";
+    private NSAppearance darkAqua;
+
+    /**
+     * In builder dialogs, the inline editor panel (Do / Select mode / Select object ...)
+     * is styled dark by the theme but sits inside the light row area. Give it the dark
+     * appearance again, so its native drop-downs match the panel and the theme's light text.
+     */
+    private void applyDarkToDialogEditor(Control c) {
+        if (!isDialog(c) || c.getData(KEY_DARK) != null || c.view == null) {
+            return;
+        }
+        String n = c.getClass().getName();
+        if (!n.startsWith(PB_PREFIX + "internal.rulebuilder.") || !n.endsWith("Editor")) {
+            return;
+        }
+        if (darkAqua == null) {
+            darkAqua = NSAppearance.appearanceNamed(NSString.stringWith("NSAppearanceNameDarkAqua"));
+        }
+        if (darkAqua == null) {
+            return;
+        }
+        c.setData(KEY_DARK, Boolean.TRUE);
+        OS.objc_msgSend(c.view.id, OS.sel_setAppearance_, darkAqua.id);
+        c.redraw();
+    }
+
+    /** Give the outermost Policy Builder control the light appearance; native children inherit it. */
+    private void applyAqua(Control c) {
+        Control top = null;
+        boolean dialog = isDialog(c);
+        for (Control p = c; p != null; p = p.getParent()) {
+            if (dialog ? isRowScope(p) : isPB(p)) {
+                top = p;
+            }
+        }
+        if (top == null || top.getData(KEY_AQUA) != null || aqua == null || top.view == null) {
+            return;
+        }
+        top.setData(KEY_AQUA, Boolean.TRUE);
+        OS.objc_msgSend(top.view.id, OS.sel_setAppearance_, aqua.id);
+        top.redraw();
+    }
+}

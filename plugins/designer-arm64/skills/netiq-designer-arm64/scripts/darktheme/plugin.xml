@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.4"?>
+<plugin>
+   <!-- Extra stylesheets that are only active with the Eclipse "Dark" theme -->
+   <extension point="org.eclipse.e4.ui.css.swt.theme">
+      <stylesheet uri="css/wst-xml-dark.css">
+         <themeid refid="org.eclipse.e4.ui.css.theme.e4_dark"/>
+      </stylesheet>
+      <stylesheet uri="css/policybuilder-dark.css">
+         <themeid refid="org.eclipse.e4.ui.css.theme.e4_dark"/>
+      </stylesheet>
+   </extension>
+   <!-- Keeps the Policy Builder readable in macOS dark mode -->
+   <extension point="org.eclipse.ui.startup">
+      <startup class="designer.darktheme.fixes.PolicyEditorAppearance"/>
+   </extension>
+</plugin>

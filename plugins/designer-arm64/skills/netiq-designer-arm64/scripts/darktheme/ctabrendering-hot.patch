@@ -1,0 +1,22 @@
+--- a/org/eclipse/e4/ui/workbench/renderers/swt/CTabRendering.java
++++ b/org/eclipse/e4/ui/workbench/renderers/swt/CTabRendering.java
+@@ -652,11 +652,17 @@
+ 							+ INNER_KEYLINE + OUTER_KEYLINE), bounds.y
+ 							+ bounds.height);
+ 
+-			gc.setBackground(gc.getDevice().getSystemColor(SWT.COLOR_WHITE));
++			// Hover background: white on a light tab folder as before, dark on a dark
++			// one (Dark theme; Eclipse 4.5+ makes this configurable, bug 465711)
++			RGB folderBg = parent.getBackground().getRGB();
++			boolean darkFolder = (folderBg.red * 299 + folderBg.green * 587 + folderBg.blue * 114) / 1000 < 128;
++			Color hotBackground = darkFolder ? new Color(gc.getDevice(), 0x16, 0x16, 0x16) : null;
++			gc.setBackground(darkFolder ? hotBackground : gc.getDevice().getSystemColor(SWT.COLOR_WHITE));
+ 			int[] tmpPoints = new int[index];
+ 			System.arraycopy(points, 0, tmpPoints, 0, index);
+ 			gc.fillPolygon(tmpPoints);
+-			Color tempBorder = new Color(gc.getDevice(), 182, 188, 204);
++			if (hotBackground != null) hotBackground.dispose();
++			Color tempBorder = darkFolder ? new Color(gc.getDevice(), 72, 72, 72) : new Color(gc.getDevice(), 182, 188, 204);
+ 			gc.setForeground(tempBorder);
+ 			tempBorder.dispose();
+ 			if (active) {
