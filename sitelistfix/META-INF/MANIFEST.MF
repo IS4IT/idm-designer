@@ -1,0 +1,12 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Name: Designer packages site list fix
+Bundle-SymbolicName: com.brummelhook.dirxml.sitelistfix;singleton:=true
+Bundle-Version: 1.0.0
+Bundle-Vendor: IAMTeam, IS4IT GmbH
+Bundle-Activator: com.brummelhook.dirxml.sitelistfix.Activator
+Bundle-ActivationPolicy: lazy
+Bundle-RequiredExecutionEnvironment: JavaSE-1.8
+Require-Bundle: org.eclipse.ui,
+ org.eclipse.core.runtime,
+ org.eclipse.update.configurator

@@ -43,6 +43,14 @@ How it works, which versions it was used with, how to rebuild after a Designer
 patch and which log messages are harmless: see
 [`SKILL.md`](plugins/designer-arm64/skills/netiq-designer-arm64/SKILL.md).
 
+## Faster startup after patches (all platforms)
+
+Designer patches and package installations often leave a long exclusion list on
+the packages site in `configuration/org.eclipse.update/platform.xml`, which slows
+down every start. The small plugin in [`sitelistfix/`](sitelistfix/README.md)
+removes it automatically. It isn't specific to the arm64 conversion and works on
+Windows and Linux too.
+
 ## Use with Claude Code
 
 This repository is also a Claude Code plugin marketplace with a single skill:
@@ -56,5 +64,5 @@ Update later with `/plugin marketplace update designer-arm64`.
 
 ## License
 
-MIT, see `LICENSE`. The license covers the scripts and documentation in this
+MIT, see `LICENSE`. The license covers the scripts, code and documentation in this
 repository only, not Designer or the downloaded open source components.
