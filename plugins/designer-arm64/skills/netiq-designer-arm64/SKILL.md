@@ -7,7 +7,7 @@ description: >
   when macOS drops Rosetta / x86 apps (macOS 28), starts Designer with an arm64
   JRE and gets SWT or UnsatisfiedLinkError failures, FormBuilder doesn't start on
   the Mac, or wants to rebuild an existing arm64 copy after a Designer patch.
-version: 1.3.0
+version: 1.3.1
 ---
 
 # Designer natively on Apple Silicon (arm64)
@@ -140,9 +140,25 @@ Notes:
   Format and content are as in the original, plus `-startup`,
   `--launcher.library` and `-vm` (relative paths, leave them as they are). JDWP
   listens on `127.0.0.1` only.
+- **App icon:** the original carries a Finder icon. macOS stores it in the
+  hidden file `Designer.app/Icon\r` (the name ends with a carriage return, the
+  image is in its resource fork) plus a flag in the bundle's
+  `com.apple.FinderInfo`; the same applies to the install folder. `xattr -cr`
+  before signing removes it, and without it macOS 26+ shows a grey frame. The
+  script therefore puts it back from the original after signing. By hand: open
+  Get Info on `Designer.app` and drag `Contents/Resources/Designer.icns` onto the
+  icon at the top left.
 - After editing the ini, `codesign --verify` reports the signature as invalid;
-  Designer still starts. To sign again if needed:
-  `codesign --force --deep --sign - ~/Applications/Designer-arm64/Designer.app`.
+  Designer still starts. With the icon present, `codesign --verify --strict` and
+  re-signing fail ("resource fork, Finder information, or similar detritus not
+  allowed"). To sign again, use this order:
+  ```bash
+  A=~/Applications/Designer-arm64/Designer.app; O=~/Applications/Designer/Designer.app
+  xattr -cr "$A"
+  codesign --force --deep --sign - "$A"
+  ditto "$O/Icon"$'\r' "$A/Icon"$'\r'
+  xattr -wx com.apple.FinderInfo "$(xattr -px com.apple.FinderInfo "$O")" "$A"
+  ```
 - The native launcher handles restarts itself (exit code 23/24, e.g. after the
   endorsed jars are copied). The script copies the endorsed jars from the x86
   JRE directly, so that dialog normally doesn't appear.

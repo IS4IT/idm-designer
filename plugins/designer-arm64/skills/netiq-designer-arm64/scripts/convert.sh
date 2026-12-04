@@ -21,7 +21,8 @@
 #      with the native arm64 launcher from Eclipse 4.20, signed ad hoc.
 #      Designer.ini then lives in Designer.app/Contents/Eclipse/ (instead of
 #      Contents/MacOS/); -startup, --launcher.library and -vm are set, JDWP is
-#      restricted to 127.0.0.1.
+#      restricted to 127.0.0.1. The original's Finder icon (app and install
+#      folder) is carried over after signing.
 #   5. Switches FormBuilder (Electron app for workflow forms) to the arm64
 #      Electron runtime of the same version. app.asar and the app's files stay
 #      unchanged. If this fails, the x86 FormBuilder stays.
@@ -84,6 +85,16 @@ download() {  # <url> <target> <sha256|sha512>
 
 clone() {  # <source> <target-dir>: APFS clone, otherwise a normal copy
   cp -cR "$1" "$2" 2>/dev/null || cp -R "$1" "$2" || die "Copy failed: $1"
+}
+
+copy_custom_icon() {  # <source-folder> <target-folder>: carry over the Finder icon
+  # Finder stores a custom folder/bundle icon in the hidden file "Icon\r"
+  # (resource fork) plus a flag in the folder's com.apple.FinderInfo.
+  local ic="Icon"$'\r'
+  [ -f "$1/$ic" ] || return 0
+  ditto "$1/$ic" "$2/$ic" \
+    && xattr -wx com.apple.FinderInfo "$(xattr -px com.apple.FinderInfo "$1")" "$2" \
+    || warn "Could not carry over the icon: $2"
 }
 
 one_match() {  # <dir> <regex>: exactly one entry, otherwise empty
@@ -287,6 +298,11 @@ grep -q -- '-XstartOnFirstThread' "$INI" || echo "-XstartOnFirstThread" >> "$INI
 xattr -cr "$DST/Designer.app"
 codesign --force --deep --sign - "$DST/Designer.app" >/dev/null 2>&1 || die "codesign failed for Designer.app"
 codesign --verify --deep --strict "$DST/Designer.app" || die "Signature verification failed for Designer.app"
+# The original has a Finder icon (Icon\r + FinderInfo) that xattr -cr just
+# removed. Put it back only after signing: codesign rejects resource forks and
+# Finder info. Without the icon, macOS 26+ shows a grey frame.
+copy_custom_icon "$SRC/Designer.app" "$DST/Designer.app"
+copy_custom_icon "$SRC" "$DST"
 
 # --- FormBuilder (Electron) ---------------------------------------------------
 # Replaces only the Electron runtime (main binary, helpers, frameworks) with
@@ -365,7 +381,11 @@ Options:  $INI
 Log:      <workspace>/.metadata/.log
 
 After editing the ini, "codesign --verify" reports the signature as invalid;
-Designer still starts. To sign again if needed:
+Designer still starts. To sign again if needed (codesign rejects the Finder
+icon, so remove it first and put it back from the original afterwards):
+  xattr -cr "$DST/Designer.app"
   codesign --force --deep --sign - "$DST/Designer.app"
+  ditto "$SRC/Designer.app/Icon"\$'\r' "$DST/Designer.app/Icon"\$'\r'
+  xattr -wx com.apple.FinderInfo "\$(xattr -px com.apple.FinderInfo "$SRC/Designer.app")" "$DST/Designer.app"
 A workspace can only be opened by one instance at a time.
 EOF
