@@ -1,0 +1,46 @@
+name: Parcel Service problem
+description: Something in the Parcel Service plug-in does not work as expected
+labels: ["bug", "parcel-service"]
+body:
+  - type: input
+    id: tool
+    attributes:
+      label: Parcel Service version
+      description: Filled in when you use "Report a Problem..." in Preferences – IS4IT – Parcel Service.
+      placeholder: Parcel Service 0.9.4.202612041200
+    validations:
+      required: true
+  - type: input
+    id: designer
+    attributes:
+      label: Designer version
+      placeholder: Designer for Identity Manager 4.9.0
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and Java
+      placeholder: macOS 15.1 (aarch64), Java 1.8.0_402
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the Parcel Service view
+        2. ...
+  - type: textarea
+    id: trace
+    attributes:
+      label: Trace excerpt
+      description: >-
+        The relevant lines of `<workspace>/.metadata/com.brummelhook.dirxml.repomanager.log`.
+        Please remove anything confidential (host names, paths, customer names) before posting.
+      render: text

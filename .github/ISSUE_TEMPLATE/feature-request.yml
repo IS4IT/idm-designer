@@ -1,0 +1,22 @@
+name: Feature request
+description: An idea for a new feature or an improvement
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Parcel Service
+        - arm64 conversion (convert.sh)
+        - sitelistfix
+        - something new
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to do?
+      description: Describe the task you want to get done, not only the solution you have in mind.
+    validations:
+      required: true
