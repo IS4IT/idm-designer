@@ -6,6 +6,9 @@
       <stylesheet uri="css/wst-xml-dark.css">
          <themeid refid="org.eclipse.e4.ui.css.theme.e4_dark"/>
       </stylesheet>
+      <stylesheet uri="css/ecmascript-dark.css">
+         <themeid refid="org.eclipse.e4.ui.css.theme.e4_dark"/>
+      </stylesheet>
       <stylesheet uri="css/policybuilder-dark.css">
          <themeid refid="org.eclipse.e4.ui.css.theme.e4_dark"/>
       </stylesheet>

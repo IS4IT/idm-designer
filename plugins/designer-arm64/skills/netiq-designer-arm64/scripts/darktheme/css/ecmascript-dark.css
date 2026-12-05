@@ -1,0 +1,12 @@
+/* Syntax colors for Designer's ECMAScript editor (com.novell.core.wst.javascript.ui,
+   the old WST JavaScript highlighter) on the dark editor background, after the
+   Eclipse Dark theme's Java colors. Format: foreground | background | bold [| italic];
+   DEFAULT "null" keeps the editor's text color. */
+IEclipsePreferences#com-novell-core-wst-javascript-ui {
+	preferences:
+		'DEFAULT=null | null | false'
+		'KEYWORD=#CC6C1D | null | true'
+		'LITERAL=#17C6A3 | null | false'
+		'COMMENT=#629755 | null | false | true'
+		'UNFINISHED_COMMENT=#629755 | null | false | true'
+}

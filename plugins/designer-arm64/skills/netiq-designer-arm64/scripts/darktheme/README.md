@@ -85,6 +85,12 @@ Only active with the Eclipse Dark theme selected (the CSS) or in macOS dark mode
   the WST XML highlighter; the Dark theme has no colors for it, so the light
   defaults (dark blue, purple, teal) end up on black. The stylesheet sets syntax
   colors for a dark background, via the theme's preference support.
+- **ECMAScript editor** (`css/ecmascript-dark.css`): Designer's ECMAScript editor
+  uses the old WST JavaScript highlighter (bundle
+  `com.novell.core.wst.javascript.ui`), whose light defaults (dark red keywords,
+  blue strings) are hard to read on the dark background. The stylesheet sets the
+  Eclipse Dark theme's Java colors: orange bold keywords, teal strings, green
+  italic comments; other code keeps the editor's text color.
 - **Policy Builder** (main window): it paints a fixed light palette
   (`com.novell.core.CoreColors`) but takes text and native control colors from
   the system, so in dark mode the text is white on light rows and the toolbars
