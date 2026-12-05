@@ -60,6 +60,28 @@ down every start. The small plugin in [`sitelistfix/`](sitelistfix/README.md)
 removes it automatically. It isn't specific to the arm64 conversion and works on
 Windows and Linux too.
 
+## Parcel Service (all platforms)
+
+Parcel Service is a Designer plug-in for managing IDM package repositories
+(online update sites) and the packages installed in Designer: browse all
+packages in one table, copy, move, install and remove them, resolve
+dependencies, and check repositories for inconsistencies.
+
+It is published here as a binary only; its source code is not part of this
+repository.
+
+1. Download `com.brummelhook.dirxml.repomanager_<version>.jar` from the
+   [latest Parcel Service release](https://github.com/IS4IT/idm-designer/releases).
+2. Copy it into the `plugins` folder of your Designer installation and restart
+   Designer.
+3. Open *Window – Show View – Other... – IS4IT – Parcel Service*.
+
+Parcel Service checks for updates once a day at
+`https://raw.githubusercontent.com/IS4IT/idm-designer/tools/updates` and verifies downloads against
+the SHA-256 checksums listed there. To report a problem, use *Preferences –
+IS4IT – Parcel Service – Report a Problem...*; it opens a new issue here with
+the versions filled in.
+
 ## Use with Claude Code
 
 This repository is also a Claude Code plugin marketplace with a single skill:
@@ -74,4 +96,5 @@ Update later with `/plugin marketplace update designer-arm64`.
 ## License
 
 MIT, see `LICENSE`. The license covers the scripts, code and documentation in this
-repository only, not Designer or the downloaded open source components.
+repository and the released Parcel Service binaries, not Designer or the
+downloaded open source components.
