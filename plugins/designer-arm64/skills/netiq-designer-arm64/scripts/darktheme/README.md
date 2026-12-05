@@ -153,7 +153,9 @@ Only active with the Eclipse Dark theme selected (the CSS) or in macOS dark mode
 - **GEF palette** (e.g. in the modeler): GEF draws the selected and hovered
   entry with fixed light blue/orange under the theme's light text. In dark mode
   the values of those two color objects are changed in place (`Color.handle`;
-  the fields are final): selected #6B6B6B, hover #4A4A4A.
+  the fields are final): selected #6B6B6B, hover #4A4A4A. The drawer headers
+  ("Cloud", "Database", ...) get a dark gradient (#4A4A4A to #3C3F41) the same
+  way; their thin white highlight line uses draw2d's shared white and stays.
 - **Scroll bar knobs**: with "Show scroll bars: Always", macOS draws a dark
   track but a nearly white knob in dark mode, also in plain AppKit scroll views,
   and ignores the knob style there. The plugin adds a `drawKnob` method to SWT's

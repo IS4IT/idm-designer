@@ -18,7 +18,10 @@ import org.osgi.framework.Bundle;
  * theme's light text, which is unreadable. The fields are final, but an SWT Color on macOS
  * keeps its RGBA values in the public array Color.handle, so the values of these two color
  * objects are changed in place: selected #6B6B6B (scroll bar knob grey), hover #4A4A4A
- * (zoom track grey). Only in dark mode; any failure leaves GEF's colors.
+ * (zoom track grey). The drawer headers' gradient uses GEF-only blended colors
+ * (WIDGET_BACKGROUND_LIST_BACKGROUND_*, WIDGET_BACKGROUND_NORMAL_SHADOW_*), recolored the
+ * same way to a dark gradient; the shared base colors and draw2d's white are not touched.
+ * Only in dark mode; any failure leaves GEF's colors.
  */
 final class PaletteColors {
 
@@ -40,6 +43,18 @@ final class PaletteColors {
             Class<?> util = gef.loadClass("org.eclipse.gef.internal.ui.palette.PaletteColorUtil");
             recolor(util, "SELECTED_COLOR", 0x6B, 0x6B, 0x6B);
             recolor(util, "HOVER_COLOR", 0x4A, 0x4A, 0x4A);
+            // Drawer headers ("Cloud", "Database", ...): gradient from these GEF-only blends
+            // (FigureUtilities.mixColors, own Color objects). Dark top to slightly darker bottom.
+            for (String n : new String[] { "WIDGET_BACKGROUND_LIST_BACKGROUND_40", "WIDGET_BACKGROUND_LIST_BACKGROUND_60",
+                    "WIDGET_BACKGROUND_LIST_BACKGROUND_85", "WIDGET_BACKGROUND_LIST_BACKGROUND_90" }) {
+                recolor(util, n, 0x4A, 0x4A, 0x4A);
+            }
+            for (String n : new String[] { "WIDGET_BACKGROUND_NORMAL_SHADOW_40", "WIDGET_BACKGROUND_NORMAL_SHADOW_45",
+                    "WIDGET_BACKGROUND_NORMAL_SHADOW_70", "WIDGET_BACKGROUND_NORMAL_SHADOW_80",
+                    "WIDGET_BACKGROUND_NORMAL_SHADOW_90", "WIDGET_BACKGROUND_NORMAL_SHADOW_95" }) {
+                recolor(util, n, 0x3C, 0x3F, 0x41);
+            }
+            recolor(util, "WIDGET_BACKGROUND_NORMAL_SHADOW_65", 0x2A, 0x2A, 0x2A);  // line under an open drawer
             for (Shell shell : display.getShells()) {
                 redrawFigureCanvases(shell);
             }
@@ -49,7 +64,12 @@ final class PaletteColors {
     }
 
     private static void recolor(Class<?> util, String name, int r, int g, int b) throws Exception {
-        Field f = util.getDeclaredField(name);
+        Field f;
+        try {
+            f = util.getDeclaredField(name);
+        } catch (NoSuchFieldException e) {
+            return;  // not in this GEF version
+        }
         f.setAccessible(true);
         Color color = (Color) f.get(null);
         if (color == null || color.isDisposed()) {
