@@ -107,19 +107,23 @@ all other modes (`children`, `rebuild`, `asyncrebuild`, `redrawrebuild`).
 **Symptom (Designer):** in the DirXML Script source editor, the XSLT editor and
 the ECMAScript editor, selecting several lines shows the selection only in the
 indentation and on the last selected line; over the text of the other lines it
-is invisible. It doesn't depend on colors or themes.
+is invisible. It doesn't depend on colors or themes. The bug appeared with
+macOS 26.1.
 
 **Cause (SWT):** JFace creates every source viewer's `StyledText` with
 `SWT.FULL_SELECTION`. For each line that is selected up to its end,
 `StyledTextRenderer` passes `FULL_SELECTION | LAST_LINE_SELECTION` to
 `TextLayout.draw()`, which appends a rectangle `0x7fffffff` points wide (to the
 right edge) to the same `NSBezierPath` as the selection rectangles and fills the
-path once. Core Graphics doesn't fill a path with coordinates that large, so
-nothing of the selection is drawn on those lines. The last line of a selection
+path once. Since macOS 26.1, `NSBezierPath.appendBezierPathWithRect` no longer
+handles a rectangle that large, so nothing of the selection is drawn on those
+lines. The last line of a selection
 gets no such rectangle and is drawn correctly.
 
-**Fix:** the extension rectangle is `0x7fff` (32767) points wide, more than any
-screen; the widget clips it anyway.
+**Fix:** an exact backport of the upstream fix: the extension rectangle is
+`OS.MAX_TEXT_CONTAINER_SIZE` (5,000,000) points wide instead of `0x7fffffff`.
+The constant already exists in SWT 3.116 (`TextLayout` uses it for its text
+container); the widget clips the rectangle anyway.
 
 **Reproducible without Designer:** `FullSelectionInvisible.java` (in this
 folder) selects all text in a `StyledText`, copies the widget into an image and
@@ -134,12 +138,13 @@ $J/java -XstartOnFirstThread -cp $CP:. FullSelectionInvisible          # with FU
 $J/java -XstartOnFirstThread -cp $CP:. FullSelectionInvisible nofull   # without
 ```
 
-Result on 2026-12-04 (macOS 27.2, Zulu 8u514 aarch64): original fragment 0
-selected pixels with `FULL_SELECTION` (126 without), `-fixes2` 126 in both cases.
+Result on 2026-12-05 (macOS 27.2, Zulu 8u514 aarch64): original fragment 0
+selected pixels with `FULL_SELECTION` (126 without), `-fixes2` with the
+backport 126 in both cases.
 Also checked with styled text (syntax colors), the Monaco font and scroll bars.
 
 ### Upstream (full-selection)
 
 | Date | Status |
 |---|---|
-| 2026-12-04 | Not searched yet. |
+| 2025-10-29 | Fixed upstream: [#2621](https://github.com/eclipse-platform/eclipse.platform.swt/issues/2621) "[macOS 26.1] Multiline selection highlighing is visually broken", commit [0427abd](https://github.com/eclipse-platform/eclipse.platform.swt/commit/0427abd4df52) (`0x7fffffff` → `OS.MAX_TEXT_CONTAINER_SIZE`). `full-selection.patch` is a backport of that commit. |

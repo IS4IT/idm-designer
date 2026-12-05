@@ -7,7 +7,7 @@ description: >
   when macOS drops Rosetta / x86 apps (macOS 28), starts Designer with an arm64
   JRE and gets SWT or UnsatisfiedLinkError failures, FormBuilder doesn't start on
   the Mac, or wants to rebuild an existing arm64 copy after a Designer patch.
-version: 1.3.1
+version: 1.3.2
 ---
 
 # Designer natively on Apple Silicon (arm64)
@@ -66,8 +66,8 @@ How we get there, step by step: see `METHOD.md` in the repository root.
   `Tree.drawInteriorWithFrame_inView`; a cell copy holds a pointer to a tree item
   that was already freed), and in all source editors (DirXML Script, XSLT,
   ECMAScript) a selection over several lines is invisible except on the last
-  line (`TextLayout` appends a `0x7fffffff`-wide rectangle that Core Graphics
-  refuses to fill). The tree bug is in current SWT too. The script therefore
+  line since macOS 26.1 (`TextLayout` appends a `0x7fffffff`-wide rectangle;
+  backport of upstream fix #2621). The tree bug is in current SWT too. The script therefore
   rebuilds the fragment from the SWT sources with `scripts/swt-patches/*.patch`
   (version `…v20210602-2209-fixes2`, only SWT changed). Details, a reproducer
   without Designer and the upstream status: `scripts/swt-patches/README.md`.

@@ -17,7 +17,7 @@ import org.eclipse.swt.widgets.Shell;
  * the pixels behind the second line that have the selection color.
  *
  * Unpatched SWT 3.116.100 on macOS: "selected pixels: 0" (the selection is not
- * drawn on lines that are selected up to their end). Patched: about 90.
+ * drawn on lines that are selected up to their end). Patched: 126.
  * Without SWT.FULL_SELECTION (argument "nofull") both draw the selection.
  *
  *   javac -cp <swt-host.jar>:<swt-fragment.jar> FullSelectionInvisible.java
