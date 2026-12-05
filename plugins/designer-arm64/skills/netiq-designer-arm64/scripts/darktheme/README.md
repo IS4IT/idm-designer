@@ -101,7 +101,11 @@ Only active with the Eclipse Dark theme selected (the CSS) or in macOS dark mode
   And/Or button the row color. The policy header above the rules stays dark.
 - **Builder dialogs** (Actions/Conditions Builder): they show the same light
   rows as the Policy Builder, so the same fixes apply there, limited to the row
-  area (the rest of the dialog keeps the Dark theme).
+  area (the rest of the dialog keeps the Dark theme). The row widgets themselves
+  (builders.*BuilderWidget) get the Dark theme background, which showed as a
+  dark strip left of and under each row; they get their row color (from the
+  row's text widget), as do dark leftovers inside the rows; the inline editor
+  panel stays dark.
 - **Argument Builder** (dialog): the expression tree paints its text in fixed
   black (white when selected), so the tree keeps its white background. The
   Editor panel paints Designer's light palette under dark labels and fields; it

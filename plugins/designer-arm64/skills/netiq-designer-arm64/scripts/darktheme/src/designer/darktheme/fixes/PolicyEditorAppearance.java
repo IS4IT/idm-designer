@@ -224,6 +224,46 @@ public class PolicyEditorAppearance implements IStartup, Listener {
         return shell != null && shell.getParent() != null;
     }
 
+    /**
+     * In builder dialogs the row widgets themselves (builders.*BuilderWidget) get the Dark
+     * theme's background, which shows as a dark strip left of and under each row. Give such
+     * a row its own color (taken from its light text widget), and the same color to its
+     * plain containers that are still dark or got the light-grey fallback.
+     */
+    private void fixDialogRowBackground(Control c) {
+        if (!isDialog(c) || !isRowScope(c) || !(c instanceof Composite) || isLight(c.getBackground().getRGB())) {
+            return;
+        }
+        Color rowColor = null;
+        for (Control child : ((Composite) c).getChildren()) {
+            if (child.getClass().getName().endsWith(".widgets.TextWidget") && isLight(child.getBackground().getRGB())) {
+                rowColor = child.getBackground();
+                break;
+            }
+        }
+        if (rowColor == null) {
+            return;
+        }
+        try {
+            c.setBackground(rowColor);
+        } catch (Throwable t) {
+            return;  // Designer override failed; leave it
+        }
+        for (Control child : ((Composite) c).getChildren()) {
+            RGB bg = child.getBackground().getRGB();
+            if (isPlainSwt(child) && (!isLight(bg) || bg.equals(lightWidgetBg.getRGB()))) {
+                child.setBackground(rowColor);
+            }
+        }
+        c.redraw();
+    }
+
+    /** Designer's inline editors for actions, conditions and rules (rulebuilder.*Editor). */
+    private static boolean isInlineEditor(Object o) {
+        String n = o.getClass().getName();
+        return n.startsWith(PB_PREFIX + "internal.rulebuilder.") && n.endsWith("Editor");
+    }
+
     /** The light row widgets of the Policy Builder, also used inside the builder dialogs. */
     private static boolean isRowScope(Object o) {
         String n = o.getClass().getName();
@@ -249,6 +289,7 @@ public class PolicyEditorAppearance implements IStartup, Listener {
         }
         applyAqua(c);
         applyDarkToDialogEditor(c);
+        fixDialogRowBackground(c);
         fixConjunction(c);
         if (insideRow(c)) {
             fixRowControl(c);
@@ -388,7 +429,12 @@ public class PolicyEditorAppearance implements IStartup, Listener {
         }
         boolean in = false;
         for (Control p = c.getParent(); p != null; p = p.getParent()) {
-            if (p.getClass().getName().startsWith(ROW_PACKAGE)) {
+            // An inline editor panel (Do / Select mode ...) in a builder dialog is dark, not a row
+            if (isDialog(p) && isInlineEditor(p)) {
+                break;
+            }
+            // row widgets, and the builder dialogs' own row widgets (Conditions/Actions Builder)
+            if (isRowScope(p)) {
                 in = true;
                 break;
             }
@@ -420,8 +466,7 @@ public class PolicyEditorAppearance implements IStartup, Listener {
         if (!isDialog(c) || c.getData(KEY_DARK) != null || c.view == null) {
             return;
         }
-        String n = c.getClass().getName();
-        if (!n.startsWith(PB_PREFIX + "internal.rulebuilder.") || !n.endsWith("Editor")) {
+        if (!isInlineEditor(c)) {
             return;
         }
         if (darkAqua == null) {
