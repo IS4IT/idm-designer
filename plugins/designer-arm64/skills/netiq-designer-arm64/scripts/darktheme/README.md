@@ -113,7 +113,9 @@ Only active with the Eclipse Dark theme selected (the CSS) or in macOS dark mode
   texture over the track. In the Dark theme the plugin sets the track to dark
   grey, removes the texture and, only while the slider paints, lets the box read
   the same dark grey as the scroll bar knobs (the toolbar's background field is
-  set and restored directly, without a redraw).
+  set and restored directly, without a redraw). Right after the slider's paint
+  code the box is redrawn flat (its 3D edge uses draw2d's fixed white) with the
+  percentage in light grey (#EEEEEE) instead of fixed black.
 - **Modeler background**: the modeler sets its canvas color from its own color
   theme (`ThemeManager…getModelerBackground()`), but the Dark theme lists
   `FigureCanvas` in its general rule, so each time Eclipse re-applies the styles

@@ -19,7 +19,8 @@ import org.eclipse.swt.widgets.Listener;
  * it shows a light (textured) track and black text on a dark box. This gives the track a
  * dark grey, removes the texture and, only while the slider paints, lets the box read the
  * scroll bar knob grey from the toolbar (Control.background is set and restored directly, without a
- * redraw).
+ * redraw). Right after the slider's paint code it redraws the box flat (the slider's 3D edge
+ * uses draw2d's fixed white) with the percentage in light grey (#EEEEEE) instead of black.
  * Only active when the toolbar is dark.
  */
 final class ModelerZoomSlider {
@@ -59,7 +60,13 @@ final class ModelerZoomSlider {
             slider.addListener(SWT.Paint, new Listener() {
                 @Override
                 public void handleEvent(Event e) {
-                    restore();
+                    try {
+                        if (swappedComposite != null) {
+                            redrawPercentage(e);
+                        }
+                    } finally {
+                        restore();
+                    }
                 }
             });
             slider.redraw();
@@ -112,6 +119,50 @@ final class ModelerZoomSlider {
             backgroundField.set(toolbar, BOX.clone());
         } catch (Throwable t) {
             swappedComposite = null;
+        }
+    }
+
+    private static Color boxColor;
+    private static Color textColor;
+    private static Color edgeColor;
+
+    /**
+     * The slider draws the percentage in fixed black (draw2d ColorConstants.black). Right after
+     * its paint code, draw it again at the same place in light grey: same GC, font still set,
+     * same geometry as the slider (box at zoomPos - 48, y 5, 40 wide; text centered, y + 1,
+     * drawn opaque on the box color).
+     */
+    private static void redrawPercentage(Event e) {
+        if (e.gc == null || e.widget == null || e.widget.isDisposed()) {
+            return;
+        }
+        try {
+            Field zf = e.widget.getClass().getDeclaredField("zoomPos");
+            zf.setAccessible(true);
+            int zoomPos = zf.getInt(e.widget);
+            if (boxColor == null || boxColor.isDisposed()) {
+                boxColor = new Color(e.display, (int) Math.round(BOX[0] * 255), (int) Math.round(BOX[1] * 255),
+                        (int) Math.round(BOX[2] * 255));
+                textColor = new Color(e.display, 0xEE, 0xEE, 0xEE);
+            }
+            if (edgeColor == null || edgeColor.isDisposed()) {
+                edgeColor = new Color(e.display, 0x2A, 0x2A, 0x2A);
+            }
+            String label = zoomPos + "%";
+            int boxX = zoomPos - 48;
+            int boxY = 3 + 2;
+            int boxW = 40;
+            int boxH = ((Control) e.widget).getBounds().height - 7;  // as the slider computes it on macOS
+            // Flat box: the slider's 3D edge uses draw2d's fixed white, which stands out on dark grey
+            e.gc.setBackground(boxColor);
+            e.gc.fillRectangle(boxX, boxY, boxW, boxH);
+            e.gc.setForeground(edgeColor);
+            e.gc.drawRectangle(boxX, boxY, boxW - 1, boxH - 1);
+            int textWidth = e.gc.textExtent(label).x;
+            e.gc.setForeground(textColor);
+            e.gc.drawString(label, boxX + boxW / 2 - textWidth / 2, boxY + 1, true);
+        } catch (Throwable t) {
+            // the black percentage stays
         }
     }
 
