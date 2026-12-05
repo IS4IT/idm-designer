@@ -119,6 +119,10 @@ Only active with the Eclipse Dark theme selected (the CSS) or in macOS dark mode
   `FigureCanvas` in its general rule, so each time Eclipse re-applies the styles
   (e.g. when the editor becomes active) the canvas turned dark. The plugin
   remembers a canvas that has shown the modeler color and sets it back.
+- **Memory indicator** (bottom left, `HeapStatus`): Eclipse 4.4 paints it with its
+  own colors from system colors (a light bar) and ignores CSS. In dark mode the
+  plugin sets the zoom slider greys: used memory #6B6B6B, free memory #4A4A4A,
+  light text; the low-memory warning color stays.
 - **Scroll bar knobs**: with "Show scroll bars: Always", macOS draws a dark
   track but a nearly white knob in dark mode, also in plain AppKit scroll views,
   and ignores the knob style there. The plugin adds a `drawKnob` method to SWT's

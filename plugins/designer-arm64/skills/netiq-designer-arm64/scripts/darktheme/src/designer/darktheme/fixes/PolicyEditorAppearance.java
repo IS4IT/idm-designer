@@ -85,6 +85,10 @@ public class PolicyEditorAppearance implements IStartup, Listener {
             if (ModelerZoomSlider.isSlider(c)) {
                 // already painted before this plugin started: fix and redraw it now
                 ModelerZoomSlider.beforePaint(c, false);
+            } else if (HeapStatusColors.isHeapStatus(c)) {
+                if (darkMode()) {
+                    HeapStatusColors.apply(c);
+                }
             } else {
                 fix(c);
             }
@@ -102,6 +106,12 @@ public class PolicyEditorAppearance implements IStartup, Listener {
     public void handleEvent(Event e) {
         if (e.widget instanceof Control) {
             try {
+                if (HeapStatusColors.isHeapStatus((Control) e.widget)) {
+                    if (darkMode()) {
+                        HeapStatusColors.apply((Control) e.widget);
+                    }
+                    return;
+                }
                 if (ModelerCanvasBackground.isFigureCanvas((Control) e.widget)) {
                     ModelerCanvasBackground.check((Control) e.widget);
                     return;
