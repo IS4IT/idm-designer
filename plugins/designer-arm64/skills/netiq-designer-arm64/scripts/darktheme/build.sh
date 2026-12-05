@@ -24,7 +24,7 @@ OUT="${2:-$HERE}"
 # Compile against the API jars the plugin uses (newest match per bundle)
 CP=""
 for b in org.eclipse.swt org.eclipse.swt.cocoa.macosx.aarch64 org.eclipse.ui.workbench \
-         org.eclipse.core.runtime org.eclipse.equinox.common; do
+         org.eclipse.core.runtime org.eclipse.equinox.common org.eclipse.osgi; do
   j=$(ls "$DESIGNER"/plugins/${b}_*.jar 2>/dev/null | sort | tail -1 || true)
   [ -n "$j" ] || die "Bundle $b not found in $DESIGNER/plugins"
   CP="$CP:$j"

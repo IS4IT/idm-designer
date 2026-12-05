@@ -82,7 +82,12 @@ public class PolicyEditorAppearance implements IStartup, Listener {
 
     private void walk(Control c) {
         try {
-            fix(c);
+            if (ModelerZoomSlider.isSlider(c)) {
+                // already painted before this plugin started: fix and redraw it now
+                ModelerZoomSlider.beforePaint(c, false);
+            } else {
+                fix(c);
+            }
         } catch (Throwable t) {
             // ignore
         }
@@ -97,6 +102,14 @@ public class PolicyEditorAppearance implements IStartup, Listener {
     public void handleEvent(Event e) {
         if (e.widget instanceof Control) {
             try {
+                if (ModelerCanvasBackground.isFigureCanvas((Control) e.widget)) {
+                    ModelerCanvasBackground.check((Control) e.widget);
+                    return;
+                }
+                if (ModelerZoomSlider.isSlider((Control) e.widget)) {
+                    ModelerZoomSlider.beforePaint((Control) e.widget, e.type == SWT.Paint);
+                    return;
+                }
                 fixArgumentBuilderTree((Control) e.widget);
                 fixArgumentEditorPanel((Control) e.widget);
                 fix((Control) e.widget);

@@ -107,6 +107,18 @@ Only active with the Eclipse Dark theme selected (the CSS) or in macOS dark mode
   Editor panel paints Designer's light palette under dark labels and fields; it
   gets the dark color of the dialog around it.
 
+- **Modeler zoom slider** (in the modeler's control bar and the zoom toolbar
+  item): it paints its track with a static color from a light system color and
+  its "100%" box with the toolbar background and fixed black text, plus a light
+  texture over the track. In the Dark theme the plugin sets the track to dark
+  grey, removes the texture and, only while the slider paints, lets the box read
+  the same dark grey as the scroll bar knobs (the toolbar's background field is
+  set and restored directly, without a redraw).
+- **Modeler background**: the modeler sets its canvas color from its own color
+  theme (`ThemeManager…getModelerBackground()`), but the Dark theme lists
+  `FigureCanvas` in its general rule, so each time Eclipse re-applies the styles
+  (e.g. when the editor becomes active) the canvas turned dark. The plugin
+  remembers a canvas that has shown the modeler color and sets it back.
 - **Scroll bar knobs**: with "Show scroll bars: Always", macOS draws a dark
   track but a nearly white knob in dark mode, also in plain AppKit scroll views,
   and ignores the knob style there. The plugin adds a `drawKnob` method to SWT's
