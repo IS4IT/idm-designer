@@ -119,6 +119,10 @@ public class PolicyEditorAppearance implements IStartup, Listener {
                 if (e.widget instanceof Composite) {
                     fixDialogRowContainer((Composite) e.widget);
                 }
+                if (PolicyFlowBackground.isFlowCanvas((Control) e.widget)) {
+                    PolicyFlowBackground.restore((Control) e.widget);
+                    return;
+                }
                 if (MappingTableGrid.isMappingTableGrid((Control) e.widget)) {
                     MappingTableGrid.fixRows((Control) e.widget);
                     return;

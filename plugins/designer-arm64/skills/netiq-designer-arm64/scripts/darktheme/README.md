@@ -146,6 +146,10 @@ Only active with the Eclipse Dark theme selected (the CSS) or in macOS dark mode
   own colors from system colors (a light bar) and ignores CSS. In dark mode the
   plugin sets the zoom slider greys: used memory #6B6B6B, free memory #4A4A4A,
   light text; the low-memory warning color stays.
+- **Policy flow** ("fishbone" in the Outline view, `PolicyFlowPage`): Designer
+  sets the flow canvas to its form background (245,243,236), the image's own
+  cream; the Dark theme overwrote it with dark grey. The plugin restores it,
+  with black text for the driver name above the flow.
 - **GEF palette** (e.g. in the modeler): GEF draws the selected and hovered
   entry with fixed light blue/orange under the theme's light text. In dark mode
   the values of those two color objects are changed in place (`Color.handle`;
