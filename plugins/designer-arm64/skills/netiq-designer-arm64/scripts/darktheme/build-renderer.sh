@@ -70,9 +70,11 @@ unzip -q "$JAR" -d "$TMP/b"
 done
 cp -R "$TMP/classes/" "$TMP/b/"
 rm -f "$TMP"/b/META-INF/*.SF "$TMP"/b/META-INF/*.RSA "$TMP"/b/META-INF/*.DSA "$TMP"/b/META-INF/*.EC
-tr -d '\r' < "$TMP/b/META-INF/MANIFEST.MF" \
-  | awk -v v="$NEW_VER" '/^$/ { exit } /^Bundle-Version: / { print "Bundle-Version: " v; next } { print }' \
-  > "$TMP/MANIFEST.MF"
+# Via a file, not a pipe: awk stops at the first empty line, and with pipefail a
+# still-writing tr would get SIGPIPE and silently abort the script
+tr -d '\r' < "$TMP/b/META-INF/MANIFEST.MF" > "$TMP/manifest.orig"
+awk -v v="$NEW_VER" '/^$/ { exit } /^Bundle-Version: / { print "Bundle-Version: " v; next } { print }' \
+  "$TMP/manifest.orig" > "$TMP/MANIFEST.MF"
 grep -q "^Bundle-Version: $NEW_VER" "$TMP/MANIFEST.MF" || die "Manifest lacks the new version"
 rm -f "$TMP/b/META-INF/MANIFEST.MF"
 
