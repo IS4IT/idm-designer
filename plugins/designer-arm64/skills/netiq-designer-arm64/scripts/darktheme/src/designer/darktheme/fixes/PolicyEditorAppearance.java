@@ -106,6 +106,12 @@ public class PolicyEditorAppearance implements IStartup, Listener {
     public void handleEvent(Event e) {
         if (e.widget instanceof Control) {
             try {
+                if (e.widget instanceof org.eclipse.swt.widgets.Button) {
+                    fixPushButton((org.eclipse.swt.widgets.Button) e.widget);
+                }
+                if (e.widget instanceof Composite) {
+                    fixDialogRowContainer((Composite) e.widget);
+                }
                 if (MappingTableGrid.isMappingTableGrid((Control) e.widget)) {
                     MappingTableGrid.fixRows((Control) e.widget);
                     return;
@@ -256,6 +262,102 @@ public class PolicyEditorAppearance implements IStartup, Listener {
             }
         }
         c.redraw();
+    }
+
+    private Color pushButtonBg;
+
+    /**
+     * Push buttons (OK, Cancel, Finish, ...) get the dialog's own background from the Dark
+     * theme and blend in. Give them a darker background. Runs on Skin, i.e. after the theme
+     * has styled the button. (A CSS rule with [style~='SWT.PUSH'] didn't match in Luna.)
+     * Buttons in the light Policy Builder areas are left alone, except those of the dark
+     * inline editor panels (OK/Cancel when editing an action or condition).
+     */
+    private void fixPushButton(org.eclipse.swt.widgets.Button b) {
+        if ((b.getStyle() & SWT.PUSH) == 0 || b.isDisposed() || !darkMode()) {
+            return;
+        }
+        // In the light Policy Builder areas only the (dark) inline editor panels' buttons
+        if (inPolicyBuilder(b) && !insideInlineEditor(b)) {
+            return;
+        }
+        RGB bg = b.getBackground().getRGB();
+        if (isLight(bg)) {
+            return;
+        }
+        if (pushButtonBg == null) {
+            pushButtonBg = new Color(display, 0x3C, 0x3F, 0x41);
+        }
+        if (!bg.equals(pushButtonBg.getRGB())) {
+            b.setBackground(pushButtonBg);
+        }
+    }
+
+    private static boolean insideInlineEditor(Control c) {
+        for (Control p = c.getParent(); p != null; p = p.getParent()) {
+            if (isInlineEditor(p)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static final String KEY_CONTAINER_BG = "designer.darktheme.fixes.rowContainerBg";
+
+    /**
+     * In builder dialogs the container that holds the row widgets (e.g. the Actions Builder's
+     * action list) keeps the Dark theme background, which shows as dark gaps between and
+     * around the rows. Give it a lighter tint of its rows' color, so the list forms one light
+     * block like the group frame in the Conditions Builder.
+     */
+    private void fixDialogRowContainer(Composite c) {
+        if (c.isDisposed() || !isDialog(c) || isRowScope(c) || !darkMode() || isLight(c.getBackground().getRGB())) {
+            return;
+        }
+        Control row = null;
+        for (Control child : c.getChildren()) {
+            row = findRow(child, 2);
+            if (row != null) {
+                break;
+            }
+        }
+        if (row == null) {
+            return;
+        }
+        RGB r = row.getBackground().getRGB();
+        RGB tint = new RGB(r.red + (255 - r.red) * 45 / 100, r.green + (255 - r.green) * 45 / 100,
+                r.blue + (255 - r.blue) * 45 / 100);
+        Object cached = c.getData(KEY_CONTAINER_BG);
+        Color color = cached instanceof Color && !((Color) cached).isDisposed() ? (Color) cached : null;
+        if (color == null || !color.getRGB().equals(tint)) {
+            color = new Color(display, tint);
+            c.setData(KEY_CONTAINER_BG, color);
+        }
+        try {
+            c.setBackground(color);
+        } catch (Throwable t) {
+            // Designer override failed; leave it
+        }
+    }
+
+    /**
+     * A light row widget at c or below it through single-child wrappers (the Actions Builder
+     * puts each row in a plain Composite around a builders.*BuilderControl).
+     */
+    private static Control findRow(Control c, int depth) {
+        String n = c.getClass().getName();
+        boolean rowWidget = isRowScope(c)
+                || (n.startsWith(PB_PREFIX + "internal.builders.") && n.endsWith("BuilderControl"));
+        if (rowWidget) {
+            return isLight(c.getBackground().getRGB()) ? c : null;
+        }
+        if (depth > 0 && isPlainSwt(c) && c instanceof Composite) {
+            Control[] children = ((Composite) c).getChildren();
+            if (children.length == 1) {
+                return findRow(children[0], depth - 1);
+            }
+        }
+        return null;
     }
 
     /** Designer's inline editors for actions, conditions and rules (rulebuilder.*Editor). */

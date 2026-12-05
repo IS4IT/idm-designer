@@ -91,6 +91,12 @@ Only active with the Eclipse Dark theme selected (the CSS) or in macOS dark mode
   blue strings) are hard to read on the dark background. The stylesheet sets the
   Eclipse Dark theme's Java colors: orange bold keywords, teal strings, green
   italic comments; other code keeps the editor's text color.
+- **Push buttons**: OK, Cancel, Finish and the like get the dialog's own
+  background in the Dark theme and blend in; they get a darker background
+  (#3C3F41), set in code after the theme has styled them (a CSS rule with
+  `[style~='SWT.PUSH']` didn't match in Luna). This includes OK/Cancel of the
+  inline editor panels in the builder dialogs; checkboxes, radio buttons and
+  buttons in the light Policy Builder areas are not affected.
 - **Policy Builder** (main window): it paints a fixed light palette
   (`com.novell.core.CoreColors`) but takes text and native control colors from
   the system, so in dark mode the text is white on light rows and the toolbars
@@ -105,7 +111,9 @@ Only active with the Eclipse Dark theme selected (the CSS) or in macOS dark mode
   (builders.*BuilderWidget) get the Dark theme background, which showed as a
   dark strip left of and under each row; they get their row color (from the
   row's text widget), as do dark leftovers inside the rows; the inline editor
-  panel stays dark.
+  panel stays dark. The container holding the rows (e.g. the action list) gets a
+  lighter tint of the row color instead of the dark gaps, like the group frame
+  in the Conditions Builder.
 - **Argument Builder** (dialog): the expression tree paints its text in fixed
   black (white when selected), so the tree keeps its white background. The
   Editor panel paints Designer's light palette under dark labels and fields; it
