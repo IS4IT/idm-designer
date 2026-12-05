@@ -18,7 +18,7 @@
 #      launcher jar from Eclipse 4.20, and builds the TableTree compatibility
 #      fragment from the source's SWT x86_64 jar.
 #   4. Rebuilds the SWT fragment with the bug fixes from swt-patches/
-#      (version ...-treefix1, see swt-patches/README.md). If that fails, the
+#      (version ...-fixes2, see swt-patches/README.md). If that fails, the
 #      unchanged fragment stays.
 #   5. Creates jre/ (Zulu 8 arm64) and builds Designer.app from the original
 #      with the native arm64 launcher from Eclipse 4.20, signed ad hoc.
@@ -282,7 +282,7 @@ if [ $SWT_PATCHES -eq 1 ]; then
     rm -f "$SWT_FRAG_JAR"
     mv "$TMP"/swt-patched/org.eclipse.swt.cocoa.macosx.aarch64_*.jar "$DP/"
   else
-    warn "SWT bug fixes not built, the unchanged SWT fragment stays (collapsing a tree node with the keyboard may crash)"
+    warn "SWT bug fixes not built, the unchanged SWT fragment stays (collapsing a tree node with the keyboard may crash, selections in text editors may be invisible)"
   fi
 fi
 
