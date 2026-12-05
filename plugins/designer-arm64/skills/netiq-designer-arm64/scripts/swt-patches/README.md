@@ -4,15 +4,27 @@ SWT is open source (EPL-2.0). The patches here change only SWT, no OpenText code
 `build-swt-fragment.sh` downloads the SWT 3.116.100 sources from Maven Central
 (pinned SHA-256), applies every `*.patch`, compiles the changed classes with
 javac 8 and builds the fragment
-`org.eclipse.swt.cocoa.macosx.aarch64_3.116.100.v20210602-2209-treefix1.jar`
+`org.eclipse.swt.cocoa.macosx.aarch64_3.116.100.v20210602-2209-fixes2.jar`
 from them (the Eclipse signature is removed because it no longer matches).
 `convert.sh` runs the script after installing the JRE; `--no-swt-patches` keeps
 the original fragment.
 
+Patches in this folder:
+
+| Patch | Fixes |
+|---|---|
+| `tree-stale-cell.patch` | Crash when collapsing a tree node with the keyboard |
+| `full-selection.patch` | Selection invisible in text editors (all JFace source editors) |
+
+Up to 2026-12-04 the fragment had only the tree fix and the version suffix
+`-treefix1`; with the second fix it is `-fixes2`.
+
 Never leave both fragments in `plugins/`: OSGi would attach both to the host.
 After swapping them, start Designer once with `-clean`.
 
-To patch an existing arm64 copy by hand:
+To patch an existing arm64 copy by hand (the script needs the original
+fragment; if the copy already has a patched one, download the original
+`org.eclipse.swt.cocoa.macosx.aarch64-3.116.100.jar` from Maven Central):
 
 ```bash
 I=~/Applications/Designer-arm64
@@ -80,12 +92,59 @@ $J/java -XstartOnFirstThread -cp $FRAG:. TreeCollapseCrash auto redraw
 ```
 
 Result on 2026-12-04 (macOS 27.2, Zulu 8u514 aarch64): the original fragment
-crashed in 3 of 3 runs with the same stack; `-treefix1` survived 3 of 3 runs and
+crashed in 3 of 3 runs with the same stack; `-treefix1` (this fix alone) survived 3 of 3 runs and
 all other modes (`children`, `rebuild`, `asyncrebuild`, `redrawrebuild`).
 
-### Upstream
+### Upstream (tree-stale-cell)
 
 | Date | Status |
 |---|---|
 | 2026-12-04 | No issue or PR about this crash found in `eclipse-platform/eclipse.platform.swt` (searched: `rowForItem`, `drawInteriorWithFrame_inView`, `SWT_ROW`, `NSWrapperCellView`, Tree crash on collapse). Related, but a different symptom: [#2194](https://github.com/eclipse-platform/eclipse.platform.swt/issues/2194) (NPE in `Tree.checkData` from stale item ids in `NSOutlineView` callbacks, no reproducer, open). |
 | | No issue planned: too much effort for a bug that has apparently gone unnoticed so far. |
+
+## full-selection.patch: selection invisible in text editors
+
+**Symptom (Designer):** in the DirXML Script source editor, the XSLT editor and
+the ECMAScript editor, selecting several lines shows the selection only in the
+indentation and on the last selected line; over the text of the other lines it
+is invisible. It doesn't depend on colors or themes. The bug appeared with
+macOS 26.1.
+
+**Cause (SWT):** JFace creates every source viewer's `StyledText` with
+`SWT.FULL_SELECTION`. For each line that is selected up to its end,
+`StyledTextRenderer` passes `FULL_SELECTION | LAST_LINE_SELECTION` to
+`TextLayout.draw()`, which appends a rectangle `0x7fffffff` points wide (to the
+right edge) to the same `NSBezierPath` as the selection rectangles and fills the
+path once. Since macOS 26.1, `NSBezierPath.appendBezierPathWithRect` no longer
+handles a rectangle that large, so nothing of the selection is drawn on those
+lines. The last line of a selection
+gets no such rectangle and is drawn correctly.
+
+**Fix:** an exact backport of the upstream fix: the extension rectangle is
+`OS.MAX_TEXT_CONTAINER_SIZE` (5,000,000) points wide instead of `0x7fffffff`.
+The constant already exists in SWT 3.116 (`TextLayout` uses it for its text
+container); the widget clips the rectangle anyway.
+
+**Reproducible without Designer:** `FullSelectionInvisible.java` (in this
+folder) selects all text in a `StyledText`, copies the widget into an image and
+counts the selection-colored pixels behind the second line.
+
+```bash
+J=~/Applications/Designer-arm64/jre/bin
+P=~/Applications/Designer-arm64/plugins
+CP=$(ls $P/org.eclipse.swt_3.116*.jar):$(ls $P/org.eclipse.swt.cocoa.macosx.aarch64_*.jar)
+$J/javac -cp $CP FullSelectionInvisible.java
+$J/java -XstartOnFirstThread -cp $CP:. FullSelectionInvisible          # with FULL_SELECTION
+$J/java -XstartOnFirstThread -cp $CP:. FullSelectionInvisible nofull   # without
+```
+
+Result on 2026-12-05 (macOS 27.2, Zulu 8u514 aarch64): original fragment 0
+selected pixels with `FULL_SELECTION` (126 without), `-fixes2` with the
+backport 126 in both cases.
+Also checked with styled text (syntax colors), the Monaco font and scroll bars.
+
+### Upstream (full-selection)
+
+| Date | Status |
+|---|---|
+| 2025-10-29 | Fixed upstream: [#2621](https://github.com/eclipse-platform/eclipse.platform.swt/issues/2621) "[macOS 26.1] Multiline selection highlighing is visually broken", commit [0427abd](https://github.com/eclipse-platform/eclipse.platform.swt/commit/0427abd4df52) (`0x7fffffff` → `OS.MAX_TEXT_CONTAINER_SIZE`). `full-selection.patch` is a backport of that commit. |
