@@ -146,6 +146,10 @@ Only active with the Eclipse Dark theme selected (the CSS) or in macOS dark mode
   own colors from system colors (a light bar) and ignores CSS. In dark mode the
   plugin sets the zoom slider greys: used memory #6B6B6B, free memory #4A4A4A,
   light text; the low-memory warning color stays.
+- **GEF palette** (e.g. in the modeler): GEF draws the selected and hovered
+  entry with fixed light blue/orange under the theme's light text. In dark mode
+  the values of those two color objects are changed in place (`Color.handle`;
+  the fields are final): selected #6B6B6B, hover #4A4A4A.
 - **Scroll bar knobs**: with "Show scroll bars: Always", macOS draws a dark
   track but a nearly white knob in dark mode, also in plain AppKit scroll views,
   and ignores the knob style there. The plugin adds a `drawKnob` method to SWT's

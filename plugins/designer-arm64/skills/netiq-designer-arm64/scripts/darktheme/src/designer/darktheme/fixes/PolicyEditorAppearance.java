@@ -64,6 +64,13 @@ public class PolicyEditorAppearance implements IStartup, Listener {
         } catch (Throwable t) {
             // scroll bars keep the native knob
         }
+        try {
+            if (darkMode()) {
+                PaletteColors.apply(d);
+            }
+        } catch (Throwable t) {
+            // GEF palette keeps its colors
+        }
         // Listener (not filter) for Skin, so it runs after the CSS engine has styled the widget.
         d.addListener(SWT.Skin, this);
         // Filter for Paint, so colors are corrected before the widget's own paint code runs
