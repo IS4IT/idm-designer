@@ -107,6 +107,15 @@ Only active with the Eclipse Dark theme selected (the CSS) or in macOS dark mode
   Editor panel paints Designer's light palette under dark labels and fields; it
   gets the dark color of the dialog around it.
 
+- **Mapping table editor**: a Nebula Grid whose rows get a light cyan background
+  from Designer while their text keeps the grid default, which the Dark theme
+  makes light grey. The plugin removes the light row background (rows use the
+  grid's dark background with the theme's light text) and gives the header of
+  the selected column and row the scroll bar knob grey (#6B6B6B) instead of
+  light blue-grey. The grid lines get a visible grey (#5A5A5A), as their default
+  disappears on the dark rows. The cell editor gets the grid's dark background,
+  and unlike the Policy Builder the editor stays in the dark appearance (light
+  text selections were unreadable).
 - **Modeler zoom slider** (in the modeler's control bar and the zoom toolbar
   item): it paints its track with a static color from a light system color and
   its "100%" box with the toolbar background and fixed black text, plus a light

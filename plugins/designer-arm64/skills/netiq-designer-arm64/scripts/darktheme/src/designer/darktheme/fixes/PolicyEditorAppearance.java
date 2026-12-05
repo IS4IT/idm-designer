@@ -106,6 +106,14 @@ public class PolicyEditorAppearance implements IStartup, Listener {
     public void handleEvent(Event e) {
         if (e.widget instanceof Control) {
             try {
+                if (MappingTableGrid.isMappingTableGrid((Control) e.widget)) {
+                    MappingTableGrid.fixRows((Control) e.widget);
+                    return;
+                }
+                if (MappingTableGrid.isCellEditor((Control) e.widget)) {
+                    MappingTableGrid.fixCellEditor((Control) e.widget);
+                    return;
+                }
                 if (HeapStatusColors.isHeapStatus((Control) e.widget)) {
                     if (darkMode()) {
                         HeapStatusColors.apply((Control) e.widget);
@@ -199,6 +207,9 @@ public class PolicyEditorAppearance implements IStartup, Listener {
         // action rows, e.g. in the Actions Builder; the Argument Builder has none.
         boolean dialog = isDialog(c);
         for (Control p = c; p != null; p = p.getParent()) {
+            if (MappingTableGrid.isEditorClass(p)) {
+                break;  // the mapping table editor is dark (MappingTableGrid), not a light area
+            }
             if (dialog ? isRowScope(p) : isPB(p)) {
                 in = true;
                 break;
