@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <site>
 	<description url="https://github.com/IS4IT/idm-designer">IS4IT tools for NetIQ/OpenText Identity Manager Designer</description>
+	<feature id="com.brummelhook.dirxml.repomanager.feature" url="features/com.brummelhook.dirxml.repomanager.feature_1.0.0.202612050933.jar" version="1.0.0.202612050933" featureSha256="88a8c5b246e20a4cd68d1ea9b5ceb0bbbb325ef03cc7f2b0efc75006ac2b3a22" pluginSha256="6e0c58b195d629160f592504790f291d3bb16e6b4663c329a56271ea06af4dfb"/>
 </site>
