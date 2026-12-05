@@ -118,6 +118,7 @@ public class PolicyEditorAppearance implements IStartup, Listener {
                 }
                 if (e.widget instanceof Composite) {
                     fixDialogRowContainer((Composite) e.widget);
+                    fixParameterWidget((Composite) e.widget);
                 }
                 if (PolicyFlowBackground.isFlowCanvas((Control) e.widget)) {
                     PolicyFlowBackground.restore((Control) e.widget);
@@ -369,6 +370,35 @@ public class PolicyEditorAppearance implements IStartup, Listener {
             }
         }
         return null;
+    }
+
+    /**
+     * Driver/global configuration parameters (com.novell.idm.gcvwidgets.*, e.g. in the driver
+     * properties): the parameter widgets and their help buttons (HoverButton and its toolbar)
+     * get no color from the Dark theme and have no background of their own, so SWT draws them
+     * with the system default, while the labels and fields inside them have the theme's color.
+     * That showed as alternating dark bands. Give them their parent's background.
+     */
+    private void fixParameterWidget(Composite c) {
+        if (c.isDisposed() || !darkMode() || hasOwnBackground(c) || c.getParent() == null) {
+            return;
+        }
+        String n = c.getClass().getName();
+        boolean target = n.startsWith("com.novell.idm.gcvwidgets.")
+                || n.equals("com.novell.core.ui.widgets.HoverButton")
+                || (c instanceof org.eclipse.swt.widgets.ToolBar
+                        && c.getParent().getClass().getName().equals("com.novell.core.ui.widgets.HoverButton"));
+        if (!target) {
+            return;
+        }
+        Color parentBg = c.getParent().getBackground();
+        if (!parentBg.getRGB().equals(c.getBackground().getRGB())) {
+            try {
+                c.setBackground(parentBg);
+            } catch (Throwable t) {
+                // Designer override failed; leave it
+            }
+        }
     }
 
     /** Designer's inline editors for actions, conditions and rules (rulebuilder.*Editor). */

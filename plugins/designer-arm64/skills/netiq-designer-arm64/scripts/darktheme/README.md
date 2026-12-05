@@ -146,6 +146,10 @@ Only active with the Eclipse Dark theme selected (the CSS) or in macOS dark mode
   own colors from system colors (a light bar) and ignores CSS. In dark mode the
   plugin sets the zoom slider greys: used memory #6B6B6B, free memory #4A4A4A,
   light text; the low-memory warning color stays.
+- **Driver parameters** (driver properties and other `gcvwidgets` editors): the
+  parameter widgets and their help buttons get no theme color and no background
+  of their own, so SWT drew them with the system default around the themed
+  labels and fields: alternating dark bands. They get their parent's background.
 - **Policy flow** ("fishbone" in the Outline view, `PolicyFlowPage`): Designer
   sets the flow canvas to its form background (245,243,236), the image's own
   cream; the Dark theme overwrote it with dark grey. The plugin restores it,

@@ -2,7 +2,7 @@ Manifest-Version: 1.0
 Bundle-ManifestVersion: 2
 Bundle-Name: Designer Dark Theme Fixes
 Bundle-SymbolicName: designer.darktheme.fixes;singleton:=true
-Bundle-Version: 1.7.5
+Bundle-Version: 1.7.6
 Bundle-RequiredExecutionEnvironment: JavaSE-1.8
 Require-Bundle: org.eclipse.e4.ui.css.swt.theme,
  org.eclipse.swt,
