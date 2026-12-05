@@ -46,7 +46,7 @@ places, which the script converts:
 | Part | x86 installation | arm64 copy |
 |---|---|---|
 | JRE | Zulu 8 x86_64 | Zulu 8 aarch64 (8u514), pinned SHA-256 |
-| SWT | host `org.eclipse.swt_3.103.1` + fragment `cocoa.macosx.x86_64_3.106.2` | SWT **3.116.100** host + `cocoa.macosx.aarch64` from Maven Central, pinned SHA-256; fragment rebuilt with two bug fixes (`-fixes2`, see below) |
+| SWT | host `org.eclipse.swt_3.103.1` + fragment `cocoa.macosx.x86_64_3.106.2` | SWT **3.116.100** host + `cocoa.macosx.aarch64` from Maven Central, pinned SHA-256; fragment rebuilt with three bug fixes (`-fixes3`, see below) |
 | Launcher | native `Designer.app` + `equinox.launcher.cocoa.macosx.x86_64` | native arm64 launcher from Eclipse 4.20 (`eclipse` as `Designer`, fragment `equinox.launcher.cocoa.macosx.aarch64_1.2.200`, launcher jar 1.6.200), platform archive pinned SHA-512; `Designer.app` otherwise as the original, signed ad hoc |
 | FormBuilder | Electron 23.0.0 x86_64 | Electron 23.0.0 arm64, app content unchanged (see below) |
 
@@ -62,11 +62,11 @@ How we get there, step by step: see `METHOD.md` in the repository root.
   `NoClassDefFoundError: org/eclipse/swt/custom/TableTreeItem`. The fragment adds
   the missing classes back; the script takes them unchanged from the source
   installation's SWT x86_64 jar (open source, EPL).
-- **SWT bug fixes `-fixes2`**: two bugs in SWT 3.116.100 on current macOS,
+- **SWT bug fixes `-fixes3`**: three bugs in SWT 3.116.100 on current macOS,
   both still in current SWT. The script rebuilds the fragment from the SWT
   sources with `scripts/swt-patches/*.patch` (version
-  `…v20210602-2209-fixes2`, only SWT changed; up to 2026-12-04 `-treefix1` with
-  the first fix only):
+  `…v20210602-2209-fixes3`, only SWT changed; earlier `-treefix1` and
+  `-fixes2` with fewer fixes):
   - Collapsing an expanded node in the Outline view with the Left arrow key
     crashes Designer (`EXC_BAD_ACCESS` in `-[NSOutlineView rowForItem:]` from
     `Tree.drawInteriorWithFrame_inView`; a cell copy holds a pointer to a tree
@@ -74,6 +74,9 @@ How we get there, step by step: see `METHOD.md` in the repository root.
   - Selections in text editors (DirXML Script source, XSLT, ECMAScript) are
     invisible over the text: with `SWT.FULL_SELECTION`, `TextLayout.draw`
     fills a path with a `0x7fffffff`-wide rectangle, which Core Graphics drops.
+  - The selected tab in tab folders (e.g. driver properties) is white in dark
+    mode with an unreadable light label (macOS 11+ draws it white in every
+    appearance); in dark mode SWT now paints a dark segment behind the label.
   Details, reproducers without Designer and the upstream status:
   `scripts/swt-patches/README.md`. `--no-swt-patches` keeps the original.
 - With a new Designer version: if it ships its own SWT or Eclipse bundles, the

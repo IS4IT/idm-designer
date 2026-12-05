@@ -4,7 +4,7 @@ SWT is open source (EPL-2.0). The patches here change only SWT, no OpenText code
 `build-swt-fragment.sh` downloads the SWT 3.116.100 sources from Maven Central
 (pinned SHA-256), applies every `*.patch`, compiles the changed classes with
 javac 8 and builds the fragment
-`org.eclipse.swt.cocoa.macosx.aarch64_3.116.100.v20210602-2209-fixes2.jar`
+`org.eclipse.swt.cocoa.macosx.aarch64_3.116.100.v20210602-2209-fixes3.jar`
 from them (the Eclipse signature is removed because it no longer matches).
 `convert.sh` runs the script after installing the JRE; `--no-swt-patches` keeps
 the original fragment.
@@ -15,9 +15,11 @@ Patches in this folder:
 |---|---|
 | `tree-stale-cell.patch` | Crash when collapsing a tree node with the keyboard |
 | `full-selection.patch` | Selection invisible in text editors (all JFace source editors) |
+| `tab-selected-text.patch` | Selected tab white with an unreadable label in dark mode (e.g. driver properties) |
 
 Up to 2026-12-04 the fragment had only the tree fix and the version suffix
-`-treefix1`; with the second fix it is `-fixes2`.
+`-treefix1`; with the second fix it was `-fixes2`, with the third it is
+`-fixes3`.
 
 Never leave both fragments in `plugins/`: OSGi would attach both to the host.
 After swapping them, start Designer once with `-clean`.
@@ -144,3 +146,33 @@ Also checked with styled text (syntax colors), the Monaco font and scroll bars.
 | Date | Status |
 |---|---|
 | 2026-12-04 | Not searched yet. |
+
+## tab-selected-text.patch: selected tab label unreadable in dark mode
+
+**Symptom (Designer):** in tab folders such as the driver properties ("Driver
+Module | Authentication | … | Global Configurations"), the selected tab is
+white in dark mode and its label is invisible or barely readable: light text
+on white.
+
+**Cause (SWT/macOS):** since macOS 11 the selected tab of an `NSTabView` is
+drawn white in light and dark mode; no appearance changes that (checked with
+Aqua, DarkAqua and VibrantDark). `TabItem.updateText` draws the selected label
+with `display.selectedControlTextColor`, which is white in dark mode, or with
+the folder's own foreground color if it has one (the Eclipse Dark theme sets a
+light one).
+
+**Fix:** in dark mode `TabItem.drawLabelInRect` paints a dark rounded segment
+(#3C3F41, the add-on's push button grey) over the white one before drawing the
+label, and the selected label uses the light alternate selected text color (or
+the folder's foreground). The unselected tabs and light mode are unchanged.
+
+**Checked without Designer** (macOS 27.2): a `TabFolder` in dark mode with the
+Dark theme's light foreground, rendered into an image with the first, a middle
+and the last tab selected: before, light text on white; after, light text on a
+dark segment that covers the white one completely.
+
+### Upstream (tab-selected-text)
+
+| Date | Status |
+|---|---|
+| 2026-12-05 | Not searched yet. |
