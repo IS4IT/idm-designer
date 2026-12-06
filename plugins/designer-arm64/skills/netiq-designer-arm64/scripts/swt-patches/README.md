@@ -4,7 +4,7 @@ SWT is open source (EPL-2.0). The patches here change only SWT, no OpenText code
 `build-swt-fragment.sh` downloads the SWT 3.116.100 sources from Maven Central
 (pinned SHA-256), applies every `*.patch`, compiles the changed classes with
 javac 8 and builds the fragment
-`org.eclipse.swt.cocoa.macosx.aarch64_3.116.100.v20210602-2209-fixes4.jar`
+`org.eclipse.swt.cocoa.macosx.aarch64_3.116.100.v20210602-2209-fixes5.jar`
 from them (the Eclipse signature is removed because it no longer matches).
 `convert.sh` runs the script after installing the JRE; `--no-swt-patches` keeps
 the original fragment.
@@ -16,14 +16,14 @@ Patches in this folder:
 | `tree-stale-cell.patch` | Crash when collapsing a tree node with the keyboard |
 | `full-selection.patch` | Selection invisible in text editors (all JFace source editors) |
 | `tab-selected-text.patch` | Selected tab white with an unreadable label in dark mode (e.g. driver properties) |
-| `upstream-*.patch` | 16 crash, Apple Silicon and speed fixes from newer SWT releases (below) |
+| `upstream-*.patch` | 18 crash, freeze, Apple Silicon, speed and dark-mode fixes from newer SWT releases (below) |
 
-Plus 16 fixes backported from newer SWT releases (`upstream-*.patch`, see
+Plus 18 fixes backported from newer SWT releases (`upstream-*.patch`, see
 [Backports from newer SWT](#backports-from-newer-swt)).
 
 Up to 2026-12-04 the fragment had only the tree fix and the version suffix
 `-treefix1`; with the second fix it was `-fixes2`, with the third `-fixes3`,
-with the backports it is `-fixes4`.
+with the first 16 backports `-fixes4`, with 18 it is `-fixes5`.
 
 Never leave both fragments in `plugins/`: OSGi would attach both to the host.
 After swapping them, start Designer once with `-clean`.
@@ -192,11 +192,13 @@ can't move to a newer SWT. Since then about 40 macOS bug fixes went into SWT
 that matter here; all of them are Java-only (where they touch `OS.java` or
 `Selector.java`, they only add selector and constant definitions, no native
 methods), so they fit this patch mechanism without rebuilding the native
-libraries. The `upstream-*.patch` files are the first selection: crashes,
-Apple Silicon problems and speed. Each one is the upstream commit, limited to
+libraries. The `upstream-*.patch` files are a selection: crashes,
+Apple Silicon problems and speed (01-16), then the editor freeze and the
+dark-mode toolbar arrows (17-18). Each one is the upstream commit, limited to
 the cocoa and common sources, with the paths of the sources jar and a header
-naming the upstream commit(s). They applied to 3.116.100 without changes
-(checked: the changed lines equal upstream's) and compile with javac 8. The
+naming the upstream commit(s). 01-17 applied to 3.116.100 without changes
+(checked: the changed lines equal upstream's); 18 is adapted (see the
+table). All compile with javac 8. The
 numbers in the file names keep them in upstream order, after the three
 patches above (`patch` applies them alphabetically).
 
@@ -218,14 +220,14 @@ patches above (`patch` applies them alphabetically).
 | `upstream-14-scrollwheel-npe` | (2026) | NullPointerException on scroll wheel events |
 | `upstream-15-2749-treeitem-getbounds-aioobe` | Issue 2749 | ArrayIndexOutOfBoundsException in `TreeItem.getBounds()` for trees with check boxes |
 | `upstream-16-press-and-hold-npe` | (2026) | NullPointerException when the press-and-hold accent menu inserts text into Text, Combo or Spinner |
+| `upstream-17-ui1069-textkit1-editor-freeze` | platform.ui#1069 (2026) | Freeze on a mouse click in single-line Text, editable Combo and password fields (TextKit 2 bug in AppKit's field editor); forces TextKit 1 when the field editor is set up |
+| `upstream-18-1233-toolitem-arrow-foreground` | Issue 1233 (#1234) + 2026 follow-up | Drop-down arrows of tool items were always black (invisible on a dark toolbar); now in the foreground color. **Adapted:** 3.116.100 has no `ToolItem.getForeground()` and no Java 10 `var`, so it takes the tool bar's foreground (what that getter returns for items without their own color), passed in the 0..1 range NSColor expects (the follow-up's fix) |
 
 One fix adds an anonymous class (`Display$4`); `build-swt-fragment.sh`
 accepts new inner classes of classes it compiles itself.
 
 Candidates for a next round (not included yet): wrong scroll range in
 Table/Tree (Bug 577767), native row height (2024), drawing bug 1012, menus on
-macOS 13+ (#256), app name in the main menu on macOS 14+, more toolbar
-contrast in dark mode (#1234), drop-down arrows in the foreground color, the
-in-place editor freeze fixed by forcing TextKit 1 (2026), and further small
+macOS 13+ (#256), app name in the main menu on macOS 14+, and further small
 NPE/index fixes.
 

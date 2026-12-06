@@ -25,7 +25,7 @@ SWT_VER="3.116.100"
 SWT_QUAL="v20210602-2209"
 SWT_SRC_URL="https://repo1.maven.org/maven2/org/eclipse/platform/org.eclipse.swt.cocoa.macosx.aarch64/$SWT_VER/org.eclipse.swt.cocoa.macosx.aarch64-$SWT_VER-sources.jar"
 SWT_SRC_SHA256="b2abfb01a1730f175e9e67bfa70adf3ca0df607c03226573eac197cc8999ada4"
-PATCH_TAG="fixes4"
+PATCH_TAG="fixes5"
 NEW_VER="$SWT_VER.$SWT_QUAL-$PATCH_TAG"
 
 die()  { echo "ERROR: $*" >&2; exit 1; }
