@@ -1,0 +1,45 @@
+Backport from upstream SWT (eclipse-platform/eclipse.platform.swt) to 3.116.100:
+Bug 577055 - [Mac aarch64] Text is clipped in Tree (parts 1 and 2, plus the x86_64 follow-up)
+https://github.com/eclipse-platform/eclipse.platform.swt/commit/d315328f45
+https://github.com/eclipse-platform/eclipse.platform.swt/commit/0e67434ae1
+https://github.com/eclipse-platform/eclipse.platform.swt/commit/85d58350dc
+
+diff --git a/org/eclipse/swt/internal/cocoa/OS.java b/org/eclipse/swt/internal/cocoa/OS.java
+index 4290b2f..220d506 100644
+--- a/org/eclipse/swt/internal/cocoa/OS.java
++++ b/org/eclipse/swt/internal/cocoa/OS.java
+@@ -1,5 +1,5 @@
+ /*******************************************************************************
+- * Copyright (c) 2007, 2017 IBM Corporation and others.
++ * Copyright (c) 2007, 2021 IBM Corporation and others.
+  *
+  * This program and the accompanying materials
+  * are made available under the terms of the Eclipse Public License 2.0
+@@ -27,7 +27,7 @@ public class OS extends C {
+ 		return (major << 16) + (minor << 8) + bugfix;
+ 	}
+ 
+-	private static final boolean IS_X86_64 = System.getProperty("os.arch").equals("x86_64"); //$NON-NLS-1$
++	public static final boolean IS_X86_64 = System.getProperty("os.arch").equals("x86_64"); //$NON-NLS-1$
+ 
+ 	/*
+ 	 *  Magic number explanation, from Cocoa's TextSizingExample:
+diff --git a/org/eclipse/swt/widgets/TreeItem.java b/org/eclipse/swt/widgets/TreeItem.java
+index 203a55d..fe0ea23 100644
+--- a/org/eclipse/swt/widgets/TreeItem.java
++++ b/org/eclipse/swt/widgets/TreeItem.java
+@@ -1,5 +1,5 @@
+ /*******************************************************************************
+- * Copyright (c) 2000, 2012 IBM Corporation and others.
++ * Copyright (c) 2000, 2021 IBM Corporation and others.
+  *
+  * This program and the accompanying materials
+  * are made available under the terms of the Eclipse Public License 2.0
+@@ -253,6 +253,7 @@ int calculateWidth (int index, GC gc) {
+ //	NSSize size = cell.cellSize ();
+ 
+ 	int width = (int)Math.ceil (size.width);
++	if (OS.isBigSurOrLater()) width += Tree.TEXT_GAP; // To fix truncation
+ 	boolean sendMeasure = true;
+ 	if ((parent.style & SWT.VIRTUAL) != 0) {
+ 		sendMeasure = cached;

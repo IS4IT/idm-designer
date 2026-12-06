@@ -4,7 +4,7 @@ SWT is open source (EPL-2.0). The patches here change only SWT, no OpenText code
 `build-swt-fragment.sh` downloads the SWT 3.116.100 sources from Maven Central
 (pinned SHA-256), applies every `*.patch`, compiles the changed classes with
 javac 8 and builds the fragment
-`org.eclipse.swt.cocoa.macosx.aarch64_3.116.100.v20210602-2209-fixes3.jar`
+`org.eclipse.swt.cocoa.macosx.aarch64_3.116.100.v20210602-2209-fixes4.jar`
 from them (the Eclipse signature is removed because it no longer matches).
 `convert.sh` runs the script after installing the JRE; `--no-swt-patches` keeps
 the original fragment.
@@ -16,10 +16,14 @@ Patches in this folder:
 | `tree-stale-cell.patch` | Crash when collapsing a tree node with the keyboard |
 | `full-selection.patch` | Selection invisible in text editors (all JFace source editors) |
 | `tab-selected-text.patch` | Selected tab white with an unreadable label in dark mode (e.g. driver properties) |
+| `upstream-*.patch` | 16 crash, Apple Silicon and speed fixes from newer SWT releases (below) |
+
+Plus 16 fixes backported from newer SWT releases (`upstream-*.patch`, see
+[Backports from newer SWT](#backports-from-newer-swt)).
 
 Up to 2026-12-04 the fragment had only the tree fix and the version suffix
-`-treefix1`; with the second fix it was `-fixes2`, with the third it is
-`-fixes3`.
+`-treefix1`; with the second fix it was `-fixes2`, with the third `-fixes3`,
+with the backports it is `-fixes4`.
 
 Never leave both fragments in `plugins/`: OSGi would attach both to the host.
 After swapping them, start Designer once with `-clean`.
@@ -180,3 +184,48 @@ dark segment that covers the white one completely.
 | Date | Status |
 |---|---|
 | 2026-12-05 | Not searched yet. |
+
+## Backports from newer SWT
+
+SWT 3.116.100 (June 2021) is the last release that runs on Java 8, so Designer
+can't move to a newer SWT. Since then about 40 macOS bug fixes went into SWT
+that matter here; all of them are Java-only (where they touch `OS.java` or
+`Selector.java`, they only add selector and constant definitions, no native
+methods), so they fit this patch mechanism without rebuilding the native
+libraries. The `upstream-*.patch` files are the first selection: crashes,
+Apple Silicon problems and speed. Each one is the upstream commit, limited to
+the cocoa and common sources, with the paths of the sources jar and a header
+naming the upstream commit(s). They applied to 3.116.100 without changes
+(checked: the changed lines equal upstream's) and compile with javac 8. The
+numbers in the file names keep them in upstream order, after the three
+patches above (`patch` applies them alphabetically).
+
+| Patch | Upstream | Fixes |
+|---|---|---|
+| `upstream-01-574618-table-scroll-speed` | Bug 574618 | Slow scrolling in tables/trees with owner-drawn rows (MeasureItem/PaintItem, e.g. JFace styled labels); disables macOS 11+'s "automatic" layer backing store format, which made macOS repaint whole views |
+| `upstream-02-574351-typing-refresh` | Bug 574351 | Regression in 3.116: slow refresh and drawing artifacts while typing in editors |
+| `upstream-03-574932-aarch64-table-rows` | Bug 574932 | Apple Silicon: tables, trees and lists with larger rows and an extra border (macOS 11 table style) |
+| `upstream-04-577055-aarch64-tree-text-clipped` | Bug 577055 + x86_64 follow-up | Apple Silicon: text clipped in trees |
+| `upstream-05-269429-content-assist-npe` | Bug 269429 | NullPointerException when invoking content assist |
+| `upstream-06-578818-textlayout-npe` | Bug 578818 | NullPointerException in `TextLayout.computeRuns()` |
+| `upstream-07-578171-menu-bar-jvm-crash` | Bug 578171 | JVM crash when a shell opens while the menu bar is being browsed (macOS 12+) |
+| `upstream-08-456602-table-aioobe` | Bug 456602 | ArrayIndexOutOfBoundsException in `Table._getItem` / Tree |
+| `upstream-09-586-filedialog-npe` | Issue 586 | Apple Silicon: NullPointerException in `FileDialog.open` |
+| `upstream-10-472-text-in-group-npe` | Issue 472 | NullPointerException with a multi-line Text in a Group (visible region computed before the view has a window) |
+| `upstream-11-254-combo-npe` | Issue 254 | NullPointerException in `Combo.mouseDown` |
+| `upstream-12-922-menu-npe` | Issue 922 | NullPointerException in `Menu._setVisible` |
+| `upstream-13-1929-directorydialog-npe` | Issue 1929 | NullPointerException in `DirectoryDialog` |
+| `upstream-14-scrollwheel-npe` | (2026) | NullPointerException on scroll wheel events |
+| `upstream-15-2749-treeitem-getbounds-aioobe` | Issue 2749 | ArrayIndexOutOfBoundsException in `TreeItem.getBounds()` for trees with check boxes |
+| `upstream-16-press-and-hold-npe` | (2026) | NullPointerException when the press-and-hold accent menu inserts text into Text, Combo or Spinner |
+
+One fix adds an anonymous class (`Display$4`); `build-swt-fragment.sh`
+accepts new inner classes of classes it compiles itself.
+
+Candidates for a next round (not included yet): wrong scroll range in
+Table/Tree (Bug 577767), native row height (2024), drawing bug 1012, menus on
+macOS 13+ (#256), app name in the main menu on macOS 14+, more toolbar
+contrast in dark mode (#1234), drop-down arrows in the foreground color, the
+in-place editor freeze fixed by forcing TextKit 1 (2026), and further small
+NPE/index fixes.
+

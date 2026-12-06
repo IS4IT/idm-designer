@@ -44,7 +44,7 @@ places, which the script converts:
 | Part | x86 installation | arm64 copy |
 |---|---|---|
 | JRE | Zulu 8 x86_64 | Zulu 8 aarch64 (8u514), pinned SHA-256 |
-| SWT | host `org.eclipse.swt_3.103.1` + fragment `cocoa.macosx.x86_64_3.106.2` | SWT **3.116.100** host + `cocoa.macosx.aarch64` from Maven Central, pinned SHA-256; fragment rebuilt with three bug fixes (`-fixes3`, see below) |
+| SWT | host `org.eclipse.swt_3.103.1` + fragment `cocoa.macosx.x86_64_3.106.2` | SWT **3.116.100** host + `cocoa.macosx.aarch64` from Maven Central, pinned SHA-256; fragment rebuilt with three own bug fixes and 16 backported from newer SWT (`-fixes4`, see below) |
 | Launcher | native `Designer.app` + `equinox.launcher.cocoa.macosx.x86_64` | native arm64 launcher from Eclipse 4.20 (`eclipse` as `Designer`, fragment `equinox.launcher.cocoa.macosx.aarch64_1.2.200`, launcher jar 1.6.200), platform archive pinned SHA-512; `Designer.app` otherwise as the original, signed ad hoc |
 | FormBuilder | Electron 23.0.0 x86_64 | Electron 23.0.0 arm64, app content unchanged (see below) |
 
@@ -60,11 +60,14 @@ How we get there, step by step: see `METHOD.md` in the repository root.
   `NoClassDefFoundError: org/eclipse/swt/custom/TableTreeItem`. The fragment adds
   the missing classes back; the script takes them unchanged from the source
   installation's SWT x86_64 jar (open source, EPL).
-- **SWT bug fixes `-fixes3`**: three bugs in SWT 3.116.100 on current macOS,
-  the tree and tab bugs still in current SWT. The script rebuilds the fragment from the SWT
-  sources with `scripts/swt-patches/*.patch` (version
-  `…v20210602-2209-fixes3`, only SWT changed; earlier `-treefix1` and
-  `-fixes2` with fewer fixes):
+- **SWT bug fixes `-fixes4`**: three bugs in SWT 3.116.100 on current macOS
+  (the tree and tab bugs are still in current SWT; the selection fix is a
+  backport of upstream #2621), plus 16 crash, Apple Silicon and speed fixes
+  backported from newer SWT releases (`upstream-*.patch`, see
+  `scripts/swt-patches/README.md`). The script rebuilds the fragment from the
+  SWT sources with `scripts/swt-patches/*.patch` (version
+  `…v20210602-2209-fixes4`, only SWT changed; earlier `-treefix1`, `-fixes2`
+  and `-fixes3` with fewer fixes). The three:
   - Collapsing an expanded node in the Outline view with the Left arrow key
     crashes Designer (`EXC_BAD_ACCESS` in `-[NSOutlineView rowForItem:]` from
     `Tree.drawInteriorWithFrame_inView`; a cell copy holds a pointer to a tree

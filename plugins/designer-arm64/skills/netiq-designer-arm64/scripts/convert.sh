@@ -18,7 +18,7 @@
 #      launcher jar from Eclipse 4.20, and builds the TableTree compatibility
 #      fragment from the source's SWT x86_64 jar.
 #   4. Rebuilds the SWT fragment with the bug fixes from swt-patches/
-#      (version ...-fixes3, see swt-patches/README.md). If that fails, the
+#      (version ...-fixes4, see swt-patches/README.md). If that fails, the
 #      unchanged fragment stays.
 #   5. Creates jre/ (Zulu 8 arm64) and builds Designer.app from the original
 #      with the native arm64 launcher from Eclipse 4.20, signed ad hoc.

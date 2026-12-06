@@ -1,0 +1,17 @@
+Backport from upstream SWT (eclipse-platform/eclipse.platform.swt) to 3.116.100:
+Issue 2749 - ArrayIndexOutOfBoundsException in TreeItem.getBounds() on Cocoa
+https://github.com/eclipse-platform/eclipse.platform.swt/commit/a33de32655
+
+diff --git a/org/eclipse/swt/widgets/TreeItem.java b/org/eclipse/swt/widgets/TreeItem.java
+index fe0ea23..06ff1ae 100644
+--- a/org/eclipse/swt/widgets/TreeItem.java
++++ b/org/eclipse/swt/widgets/TreeItem.java
+@@ -461,7 +461,7 @@ public Rectangle getBounds () {
+ 		titleRect.x += parent.imageBounds.width + Tree.IMAGE_GAP;
+ 	}
+ 	Font font = null;
+-	if (cellFont != null) font = cellFont[columnIndex];
++	if (cellFont != null) font = cellFont[0];
+ 	if (font == null) font = this.font;
+ 	if (font == null) font = parent.font;
+ 	if (font == null) font = parent.defaultFont ();

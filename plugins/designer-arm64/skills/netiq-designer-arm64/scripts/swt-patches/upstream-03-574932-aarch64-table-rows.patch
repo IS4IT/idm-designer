@@ -1,0 +1,77 @@
+Backport from upstream SWT (eclipse-platform/eclipse.platform.swt) to 3.116.100:
+Bug 574932 - [mac aarch64] Table has larger items and border on aarch64
+https://github.com/eclipse-platform/eclipse.platform.swt/commit/58d9857564
+
+diff --git a/org/eclipse/swt/internal/cocoa/OS.java b/org/eclipse/swt/internal/cocoa/OS.java
+index d43c0ec..4290b2f 100644
+--- a/org/eclipse/swt/internal/cocoa/OS.java
++++ b/org/eclipse/swt/internal/cocoa/OS.java
+@@ -140,6 +140,10 @@ public class OS extends C {
+ 	public static final long sel_selectedContentBackgroundColor = Selector.sel_selectedContentBackgroundColor.value;
+ 	public static final long sel_unemphasizedSelectedContentBackgroundColor = Selector.sel_unemphasizedSelectedContentBackgroundColor.value;
+ 
++	/** 11.0 selector and enum */
++	public static final long sel_setStyle = Selector.sel_setStyle.value;
++	public static final int NSTableViewStylePlain = 4;
++
+ 	/* AWT application delegate. Remove these when JavaRuntimeSupport.framework has bridgesupport generated for it. */
+ 	public static final long class_JRSAppKitAWT = objc_getClass("JRSAppKitAWT");
+ 	public static final long sel_awtAppDelegate = Selector.sel_awtAppDelegate.value;
+diff --git a/org/eclipse/swt/internal/cocoa/Selector.java b/org/eclipse/swt/internal/cocoa/Selector.java
+index d733ad5..597c724 100644
+--- a/org/eclipse/swt/internal/cocoa/Selector.java
++++ b/org/eclipse/swt/internal/cocoa/Selector.java
+@@ -79,6 +79,9 @@ public enum Selector {
+ 	, sel_selectedContentBackgroundColor("selectedContentBackgroundColor")
+ 	, sel_unemphasizedSelectedContentBackgroundColor("unemphasizedSelectedContentBackgroundColor")
+ 
++	/** 11.0 selector */
++	, sel_setStyle("setStyle:")
++
+ 	, sel_awtAppDelegate("awtAppDelegate")
+ 
+ 	  /** This section is auto generated */
+diff --git a/org/eclipse/swt/widgets/List.java b/org/eclipse/swt/widgets/List.java
+index 280ea67..9370f97 100644
+--- a/org/eclipse/swt/widgets/List.java
++++ b/org/eclipse/swt/widgets/List.java
+@@ -267,6 +267,9 @@ void createHandle () {
+ 	spacing.width = spacing.height = CELL_GAP;
+ 	widget.setIntercellSpacing(spacing);
+ 	widget.setDoubleAction(OS.sel_sendDoubleSelection);
++	if (OS.isBigSurOrLater()) {
++		OS.objc_msgSend(widget.id, OS.sel_setStyle, OS.NSTableViewStylePlain);
++	}
+ 	if (!hasBorder()) widget.setFocusRingType(OS.NSFocusRingTypeNone);
+ 
+ 	column = (NSTableColumn)new NSTableColumn().alloc();
+diff --git a/org/eclipse/swt/widgets/Table.java b/org/eclipse/swt/widgets/Table.java
+index b652ea8..e96e24e 100644
+--- a/org/eclipse/swt/widgets/Table.java
++++ b/org/eclipse/swt/widgets/Table.java
+@@ -553,6 +553,10 @@ void createHandle () {
+ 	widget.setIntercellSpacing(spacing);
+ 	widget.setDoubleAction(OS.sel_sendDoubleSelection);
+ 
++	if (OS.isBigSurOrLater()) {
++		OS.objc_msgSend(widget.id, OS.sel_setStyle, OS.NSTableViewStylePlain);
++	}
++
+ 	/*
+ 	 * Table didn't have focus ring in SWT for years, because SWT didn't
+ 	 * have layer backing, and even when it gets it, there were no focus rings
+diff --git a/org/eclipse/swt/widgets/Tree.java b/org/eclipse/swt/widgets/Tree.java
+index 8613ccc..970d7cd 100644
+--- a/org/eclipse/swt/widgets/Tree.java
++++ b/org/eclipse/swt/widgets/Tree.java
+@@ -596,6 +596,10 @@ void createHandle () {
+ 	widget.setIntercellSpacing(spacing);
+ 	widget.setDoubleAction (OS.sel_sendDoubleSelection);
+ 
++	if (OS.isBigSurOrLater()) {
++		OS.objc_msgSend(widget.id, OS.sel_setStyle, OS.NSTableViewStylePlain);
++	}
++
+ 	// This is to mirror Table's behavior, see code comment there
+ 	widget.setFocusRingType(OS.NSFocusRingTypeNone);
+ 

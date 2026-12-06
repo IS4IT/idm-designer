@@ -25,7 +25,7 @@ SWT_VER="3.116.100"
 SWT_QUAL="v20210602-2209"
 SWT_SRC_URL="https://repo1.maven.org/maven2/org/eclipse/platform/org.eclipse.swt.cocoa.macosx.aarch64/$SWT_VER/org.eclipse.swt.cocoa.macosx.aarch64-$SWT_VER-sources.jar"
 SWT_SRC_SHA256="b2abfb01a1730f175e9e67bfa70adf3ca0df607c03226573eac197cc8999ada4"
-PATCH_TAG="fixes3"
+PATCH_TAG="fixes4"
 NEW_VER="$SWT_VER.$SWT_QUAL-$PATCH_TAG"
 
 die()  { echo "ERROR: $*" >&2; exit 1; }
@@ -78,9 +78,15 @@ info "Building fragment $NEW_VER"
 mkdir -p "$TMP/frag"
 unzip -q "$FRAG_JAR" -d "$TMP/frag"
 # Every new class must replace an existing one, otherwise the patch doesn't
-# match the binary jar (new inner classes, for example, aren't expected here)
+# match the binary jar. Exception: a new inner class (e.g. an anonymous class a
+# backported fix adds) of a class that was compiled here as well.
 (cd "$TMP/classes" && find . -name '*.class') | while IFS= read -r c; do
-  [ -f "$TMP/frag/$c" ] || die "Class missing in the original fragment: $c"
+  [ -f "$TMP/frag/$c" ] && continue
+  outer="${c%%\$*}.class"
+  case "$c" in
+    *'$'*) [ -f "$TMP/classes/$outer" ] && { info "New inner class: $c"; continue; } ;;
+  esac
+  die "Class missing in the original fragment: $c"
 done
 cp -R "$TMP/classes/" "$TMP/frag/"
 # Remove the signature, keep the main manifest section with the new version

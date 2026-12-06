@@ -1,0 +1,254 @@
+Backport from upstream SWT (eclipse-platform/eclipse.platform.swt) to 3.116.100:
+Bug 574618 - [Cocoa] Scrolling a Table with SWT.MeasureItem+SWT.PaintItem is very slow
+https://github.com/eclipse-platform/eclipse.platform.swt/commit/214b53961a
+
+diff --git a/org/eclipse/swt/internal/cocoa/NSUserDefaults.java b/org/eclipse/swt/internal/cocoa/NSUserDefaults.java
+index e1406f8..bc7acf9 100644
+--- a/org/eclipse/swt/internal/cocoa/NSUserDefaults.java
++++ b/org/eclipse/swt/internal/cocoa/NSUserDefaults.java
+@@ -1,5 +1,5 @@
+ /*******************************************************************************
+- * Copyright (c) 2000, 2015 IBM Corporation and others.
++ * Copyright (c) 2000, 2021 IBM Corporation and others.
+  *
+  * This program and the accompanying materials
+  * are made available under the terms of the Eclipse Public License 2.0
+@@ -32,6 +32,10 @@ public id objectForKey(NSString defaultName) {
+ 	return result != 0 ? new id(result) : null;
+ }
+ 
++public void registerDefaults(NSDictionary registrationDictionary) {
++	OS.objc_msgSend(this.id, OS.sel_registerDefaults_, registrationDictionary != null ? registrationDictionary.id : 0);
++}
++
+ public void setInteger(long value, NSString defaultName) {
+ 	OS.objc_msgSend(this.id, OS.sel_setInteger_forKey_, value, defaultName != null ? defaultName.id : 0);
+ }
+diff --git a/org/eclipse/swt/internal/cocoa/OS.java b/org/eclipse/swt/internal/cocoa/OS.java
+index 9ac310b..d43c0ec 100644
+--- a/org/eclipse/swt/internal/cocoa/OS.java
++++ b/org/eclipse/swt/internal/cocoa/OS.java
+@@ -1536,6 +1536,7 @@ public static final long sel_rectValue = Selector.sel_rectValue.value;
+ public static final long sel_redComponent = Selector.sel_redComponent.value;
+ public static final long sel_redo = Selector.sel_redo.value;
+ public static final long sel_reflectScrolledClipView_ = Selector.sel_reflectScrolledClipView_.value;
++public static final long sel_registerDefaults_ = Selector.sel_registerDefaults_.value;
+ public static final long sel_registerForDraggedTypes_ = Selector.sel_registerForDraggedTypes_.value;
+ public static final long sel_release = Selector.sel_release.value;
+ public static final long sel_reload_ = Selector.sel_reload_.value;
+diff --git a/org/eclipse/swt/internal/cocoa/Selector.java b/org/eclipse/swt/internal/cocoa/Selector.java
+index 50560e9..d733ad5 100644
+--- a/org/eclipse/swt/internal/cocoa/Selector.java
++++ b/org/eclipse/swt/internal/cocoa/Selector.java
+@@ -807,6 +807,7 @@ public enum Selector {
+ 	, sel_redComponent("redComponent")
+ 	, sel_redo("redo")
+ 	, sel_reflectScrolledClipView_("reflectScrolledClipView:")
++	, sel_registerDefaults_("registerDefaults:")
+ 	, sel_registerForDraggedTypes_("registerForDraggedTypes:")
+ 	, sel_release("release")
+ 	, sel_reload_("reload:")
+diff --git a/org/eclipse/swt/widgets/Display.java b/org/eclipse/swt/widgets/Display.java
+index 1c4cc42..5db7bd8 100644
+--- a/org/eclipse/swt/widgets/Display.java
++++ b/org/eclipse/swt/widgets/Display.java
+@@ -376,6 +376,10 @@ public class Display extends Device {
+ 		};
+ 	}
+ 
++	static {
++		configureSystemOptions ();
++	}
++
+ /*
+ * TEMPORARY CODE.
+ */
+@@ -816,6 +820,49 @@ public void close () {
+ 	if (event.doit) dispose ();
+ }
+ 
++static private void configureSystemOption (String option, boolean value) {
++	NSDictionary dictionary = NSDictionary.dictionaryWithObject (NSNumber.numberWithBool (value), NSString.stringWith (option));
++	NSUserDefaults.standardUserDefaults ().registerDefaults (dictionary);
++}
++
++static private void configureSystemOptions () {
++	/*
++	 * Most native applications are layer backed. This means that everything
++	 * painted by the application is cached for performance reasons, such as
++	 * not having to repaint everything when scrolling.
++	 *
++	 * The condition for default layer backing is being compatible with
++	 * responsive scrolling, and SWT is not compatible because it handles
++	 * 'scrollWheel:' and 'drawRect:' in 'NSScrollView'. Making SWT compatible
++	 * is not trivial.
++	 *
++	 * Requesting layer directly is possible, but I decided that it's better to
++	 * just enable system option for older macOS, because it's what happens when
++	 * using newer Java anyway.
++	 *
++	 * The workaround is to enable root layer backing. macOS 10.14 and 10.15
++	 * already enable this option if app was linked with sdk 10.14+ and
++	 * macOS 11 always enables it regardless of sdk. The option is force
++	 * enabled here in case SWT runs with java/launcher linked with older sdk.
++	 */
++	if (!OS.isBigSurOrLater ())
++		configureSystemOption ("NSViewAllowsRootLayerBacking", true);
++
++	/*
++	 * Starting with macOS 11, layer backing is always enabled. That's fine.
++	 * What is not fine however is that macOS uses "automatic" image format for
++	 * it. This means that instead of actual rendering, macOS's GC only remembers
++	 * the operations performed. This causes macOS to ignore clip rect and paint
++	 * entire visible rect whenever something changes, and that's a lot of
++	 * painting. Example: Table will now repaint all visible items when a single
++	 * item is selected/deselected. In case of owner drawn Table, this makes
++	 * things a lot slower. The workaround is to disable the "automatic" image
++	 * format.
++	 */
++	if (OS.isBigSurOrLater ())
++		configureSystemOption ("NSViewUsesAutomaticLayerBackingStores", false);
++}
++
+ /**
+  * Creates the device in the operating system.  If the device
+  * does not have a handle, this method may do nothing depending
+@@ -2940,7 +2987,6 @@ void initClasses () {
+ 	OS.class_addMethod(cls, OS.sel_menuForEvent_, proc3, "@:@");
+ 	OS.class_addMethod(cls, OS.sel_headerRectOfColumn_, headerRectOfColumnProc, "@:i");
+ 	OS.class_addMethod(cls, OS.sel_columnAtPoint_, columnAtPointProc, "@:{NSPoint}");
+-	OS.class_addMethod(cls, OS.sel_viewDidMoveToWindow, proc2, "@:");
+ 	//TODO hitTestProc and drawRectProc should be set Control.setRegion()?
+ 	OS.objc_registerClassPair(cls);
+ 
+diff --git a/org/eclipse/swt/widgets/Table.java b/org/eclipse/swt/widgets/Table.java
+index 3c83e3a..b652ea8 100644
+--- a/org/eclipse/swt/widgets/Table.java
++++ b/org/eclipse/swt/widgets/Table.java
+@@ -552,7 +552,16 @@ void createHandle () {
+ 	spacing.width = spacing.height = CELL_GAP;
+ 	widget.setIntercellSpacing(spacing);
+ 	widget.setDoubleAction(OS.sel_sendDoubleSelection);
+-	if (!hasBorder()) widget.setFocusRingType(OS.NSFocusRingTypeNone);
++
++	/*
++	 * Table didn't have focus ring in SWT for years, because SWT didn't
++	 * have layer backing, and even when it gets it, there were no focus rings
++	 * due to macOS compatibility code. However, sometimes macOS misbehaves
++	 * (see for example Bug 574618 snippet test 2). On the other hand, most
++	 * macOS builtin apps don't have focus rings for Table, see for example
++	 * Activity Monitor. So just disable it in SWT as well.
++	 */
++	widget.setFocusRingType(OS.NSFocusRingTypeNone);
+ 
+ 	headerView = (NSTableHeaderView)new SWTTableHeaderView ().alloc ().init ();
+ 	widget.setHeaderView (null);
+@@ -3664,38 +3673,6 @@ void updateCursorRects (boolean enabled) {
+ 	updateCursorRects (enabled, headerView);
+ }
+ 
+-void updateHeaderVisibility() {
+-	if (headerView == null) return;
+-
+-	/*
+-	 * Bug in macOS: During 'Control.setParent()',
+-	 * '-[NSView _recursiveLostHiddenAncestor]' is called before
+-	 * 'NSView._superview' is updated. As a result,
+-	 * '-[NSView _updateLayerHiddenFromView]' incorrectly makes layer
+-	 * invisible if *old* parent is invisible, even if new parent is
+-	 * visible. This causes Table's header to be invisible. The
+-	 * workaround is to force layer to be visible.
+-	 * Note that this code is copied in Table and Tree.
+-	 */
+-
+-	/*
+-	 * Bug only occurs on macOS 10.14 and 10.15, no longer happens
+-	 * on macOS 11.0.
+-	 */
+-	if ((OS.VERSION < OS.VERSION(10, 14, 0)) || OS.isBigSurOrLater()) {
+-		return;
+-	}
+-
+-	 /*
+-	 * Workaround is only needed for visible controls, because macOS
+-	 * doesn't have the bug on 'Control.setVisible()' path.
+-	 */
+-	if (headerView.isHiddenOrHasHiddenAncestor()) return;
+-
+-	final CALayer layer = headerView.layer();
+-	if (layer != null) layer.setHidden(false);
+-}
+-
+ void updateRowCount() {
+ 	NSTableView widget = (NSTableView)view;
+ 	setRedraw(false);
+@@ -3706,10 +3683,4 @@ void updateRowCount() {
+ 	setRedraw(true);
+ }
+ 
+-@Override
+-void viewDidMoveToWindow(long id, long sel) {
+-	if ((headerView != null) && (id == headerView.id))
+-		updateHeaderVisibility();
+-}
+-
+ }
+diff --git a/org/eclipse/swt/widgets/Tree.java b/org/eclipse/swt/widgets/Tree.java
+index ea63048..8613ccc 100644
+--- a/org/eclipse/swt/widgets/Tree.java
++++ b/org/eclipse/swt/widgets/Tree.java
+@@ -595,7 +595,9 @@ void createHandle () {
+ 	spacing.width = spacing.height = CELL_GAP;
+ 	widget.setIntercellSpacing(spacing);
+ 	widget.setDoubleAction (OS.sel_sendDoubleSelection);
+-	if (!hasBorder ()) widget.setFocusRingType (OS.NSFocusRingTypeNone);
++
++	// This is to mirror Table's behavior, see code comment there
++	widget.setFocusRingType(OS.NSFocusRingTypeNone);
+ 
+ 	headerView = (NSTableHeaderView)new SWTTableHeaderView ().alloc ().init ();
+ 	widget.setHeaderView (null);
+@@ -3545,43 +3547,5 @@ void updateCursorRects (boolean enabled) {
+ 	updateCursorRects (enabled, headerView);
+ }
+ 
+-void updateHeaderVisibility() {
+-	if (headerView == null) return;
+-
+-	/*
+-	 * Bug in macOS: During 'Control.setParent()',
+-	 * '-[NSView _recursiveLostHiddenAncestor]' is called before
+-	 * 'NSView._superview' is updated. As a result,
+-	 * '-[NSView _updateLayerHiddenFromView]' incorrectly makes layer
+-	 * invisible if *old* parent is invisible, even if new parent is
+-	 * visible. This causes Table's header to be invisible. The
+-	 * workaround is to force layer to be visible.
+-	 * Note that this code is copied in Table and Tree.
+-	 */
+-
+-	/*
+-	 * Bug only occurs on macOS 10.14 and 10.15, no longer happens
+-	 * on macOS 11.0.
+-	 */
+-	if ((OS.VERSION < OS.VERSION(10, 14, 0)) || OS.isBigSurOrLater()) {
+-		return;
+-	}
+-
+-	/*
+-	 * Workaround is only needed for visible controls, because macOS
+-	 * doesn't have the bug on 'Control.setVisible()' path.
+-	 */
+-	if (headerView.isHiddenOrHasHiddenAncestor()) return;
+-
+-	final CALayer layer = headerView.layer();
+-	if (layer != null) layer.setHidden(false);
+-}
+-
+-@Override
+-void viewDidMoveToWindow(long id, long sel) {
+-	if ((headerView != null) && (id == headerView.id))
+-		updateHeaderVisibility();
+-}
+-
+ }
+ 

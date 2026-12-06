@@ -1,0 +1,55 @@
+Backport from upstream SWT (eclipse-platform/eclipse.platform.swt) to 3.116.100:
+[Cocoa] Fix NPE when the press-and-hold accent menu inserts text
+https://github.com/eclipse-platform/eclipse.platform.swt/commit/a67dc32d54
+
+diff --git a/org/eclipse/swt/widgets/Combo.java b/org/eclipse/swt/widgets/Combo.java
+index d82302d..df28f84 100644
+--- a/org/eclipse/swt/widgets/Combo.java
++++ b/org/eclipse/swt/widgets/Combo.java
+@@ -1866,8 +1866,10 @@ boolean shouldChangeTextInRange_replacementString(long id, long sel, long affect
+ 	if (hooks (SWT.Verify)) {
+ 		String string = new NSString(replacementString).getString();
+ 		NSEvent currentEvent = display.application.currentEvent();
+-		long type = currentEvent.type();
+-		if (type != OS.NSKeyDown && type != OS.NSKeyUp) currentEvent = null;
++		if (currentEvent != null) {
++			long type = currentEvent.type();
++			if (type != OS.NSKeyDown && type != OS.NSKeyUp) currentEvent = null;
++		}
+ 		String newText = verifyText(string, (int)range.location, (int)(range.location+range.length), currentEvent);
+ 		if (newText == null) return false;
+ 		if (!string.equals(newText)) {
+diff --git a/org/eclipse/swt/widgets/Spinner.java b/org/eclipse/swt/widgets/Spinner.java
+index ad1dc22..0befa25 100644
+--- a/org/eclipse/swt/widgets/Spinner.java
++++ b/org/eclipse/swt/widgets/Spinner.java
+@@ -1051,8 +1051,10 @@ boolean shouldChangeTextInRange_replacementString(long id, long sel, long affect
+ 	if (hooks (SWT.Verify)) {
+ 		String text = new NSString(replacementString).getString();
+ 		NSEvent currentEvent = display.application.currentEvent();
+-		long type = currentEvent.type();
+-		if (type != OS.NSKeyDown && type != OS.NSKeyUp) currentEvent = null;
++		if (currentEvent != null) {
++			long type = currentEvent.type();
++			if (type != OS.NSKeyDown && type != OS.NSKeyUp) currentEvent = null;
++		}
+ 		String newText = verifyText(text, (int)range.location, (int)(range.location+range.length), currentEvent);
+ 		if (newText == null) return false;
+ 		if (text != newText) {
+diff --git a/org/eclipse/swt/widgets/Text.java b/org/eclipse/swt/widgets/Text.java
+index 9090131..77a886b 100644
+--- a/org/eclipse/swt/widgets/Text.java
++++ b/org/eclipse/swt/widgets/Text.java
+@@ -2389,8 +2389,10 @@ boolean shouldChangeTextInRange_replacementString(long id, long sel, long affect
+ 	String newText = text;
+ 	if (hooks (SWT.Verify)) {
+ 		NSEvent currentEvent = display.application.currentEvent();
+-		long type = currentEvent.type();
+-		if (type != OS.NSKeyDown && type != OS.NSKeyUp) currentEvent = null;
++		if (currentEvent != null) {
++			long type = currentEvent.type();
++			if (type != OS.NSKeyDown && type != OS.NSKeyUp) currentEvent = null;
++		}
+ 		newText = verifyText(text, (int)range.location, (int)(range.location+range.length),  currentEvent);
+ 	}
+ 	if (newText == null) return false;
