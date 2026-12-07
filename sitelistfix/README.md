@@ -38,8 +38,10 @@ patches have superseded.
 ## Install
 
 Put `com.brummelhook.dirxml.sitelistfix_1.0.0.jar` into the installation's
-`plugins/` folder and start Designer once with `-clean` (e.g. add it to
-`Designer.ini` for one start). An arm64 copy built with `convert.sh` takes the jar
+`plugins/` folder and restart Designer. This needs `-clean` in `Designer.ini`,
+which is how Designer ships. Keep it there: without `-clean`, Designer can
+silently open the default workspace instead of the last one used, and ignore
+*File → Switch Workspace*. An arm64 copy built with `convert.sh` takes the jar
 over from the x86 installation.
 
 To switch it off: add `-Dcom.brummelhook.dirxml.sitelistfix.disabled=true` after
