@@ -1,0 +1,24 @@
+Backport from upstream SWT (eclipse-platform/eclipse.platform.swt) to 3.116.100:
+Issue 1233/#1234 - drop-down arrow of tool items in the foreground color (light in dark mode),
+with the follow-up that passes the color in the 0..1 range NSColor expects.
+https://github.com/eclipse-platform/eclipse.platform.swt/commit/4c4074f605
+https://github.com/eclipse-platform/eclipse.platform.swt/commit/d9a096ba90
+Adapted: 3.116.100 has no ToolItem.getForeground() (added later) and is built with Java 8
+(no 'var'), so this uses the tool bar's foreground, which is what that getter returns
+for items without their own color.
+
+diff --git a/org/eclipse/swt/widgets/ToolItem.java b/org/eclipse/swt/widgets/ToolItem.java
+index 652788b..91e4041 100644
+--- a/org/eclipse/swt/widgets/ToolItem.java
++++ b/org/eclipse/swt/widgets/ToolItem.java
+@@ -511,7 +511,9 @@ void drawWidget (long id, NSGraphicsContext context, NSRect rect) {
+ 			NSAffineTransform transform = NSAffineTransform.transform();
+ 			transform.translateXBy((int)bounds.width - ARROW_WIDTH - INSET, (int)(bounds.height - ARROW_WIDTH / 2) / 2);
+ 			transform.concat();
+-			NSColor color = isEnabled() ? NSColor.blackColor() : NSColor.disabledControlTextColor();
++			double[] fg = parent.getForeground().handle;
++			NSColor enabledColor = NSColor.colorWithDeviceRed(fg[0], fg[1], fg[2], 1.0f);
++			NSColor color = isEnabled() ? enabledColor : NSColor.disabledControlTextColor();
+ 			color.set();
+ 			path.fill();
+ 			context.restoreGraphicsState();

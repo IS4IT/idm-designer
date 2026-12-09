@@ -1,0 +1,91 @@
+Backport from upstream SWT (eclipse-platform/eclipse.platform.swt) to 3.116.100:
+Bug 578171 - [macOS 12] JVM crash when showing Shell during menu bar browsing
+https://github.com/eclipse-platform/eclipse.platform.swt/commit/0794f8be6e
+
+diff --git a/org/eclipse/swt/internal/cocoa/OS.java b/org/eclipse/swt/internal/cocoa/OS.java
+index 220d506..34ed372 100644
+--- a/org/eclipse/swt/internal/cocoa/OS.java
++++ b/org/eclipse/swt/internal/cocoa/OS.java
+@@ -21,6 +21,17 @@ public class OS extends C {
+ 		Library.loadLibrary("swt-pi"); //$NON-NLS-1$
+ 	}
+ 
++	/*
++	 * macOS version, encoded as ((major << 16) + (minor << 8) + bugfix).
++	 *
++	 * Note that for macOS >= 11, it has "wrong" values if executable's
++	 * SDK is below 10.15 (or is it 11.0?), where 10.16.0 is reported
++	 * regardless of actual macOS version. On the other hand, with good
++	 * executable's SDK, real version is reported.
++	 *
++	 * This also means that executables with old SDK can't distinguish
++	 * macOS 11 from macOS 12.
++	 */
+ 	public static final int VERSION;
+ 
+ 	public static int VERSION (int major, int minor, int bugfix) {
+@@ -190,10 +201,7 @@ public class OS extends C {
+ 	 * @return true for macOS BigSur or later, returns false for macOS 10.15 and older
+ 	 */
+ 	public static boolean isBigSurOrLater () {
+-		/*
+-		 * Currently Big Sur OS version matches with 10.16 and not 11.0. This may be temporary.
+-		 * Creating a method, so that it can be fixed in one place if/when this changes.
+-		 */
++		// See comment for OS.VERSION for an explanation
+ 		return OS.VERSION >= OS.VERSION(10, 16, 0);
+ 	}
+ 
+diff --git a/org/eclipse/swt/widgets/Display.java b/org/eclipse/swt/widgets/Display.java
+index 299f7b1..4fcdb48 100644
+--- a/org/eclipse/swt/widgets/Display.java
++++ b/org/eclipse/swt/widgets/Display.java
+@@ -859,8 +859,9 @@ static private void configureSystemOptions () {
+ 	 * macOS 11 always enables it regardless of sdk. The option is force
+ 	 * enabled here in case SWT runs with java/launcher linked with older sdk.
+ 	 */
+-	if (!OS.isBigSurOrLater ())
++	if (!OS.isBigSurOrLater ()) {
+ 		configureSystemOption ("NSViewAllowsRootLayerBacking", true);
++	}
+ 
+ 	/*
+ 	 * Starting with macOS 11, layer backing is always enabled. That's fine.
+@@ -873,8 +874,36 @@ static private void configureSystemOptions () {
+ 	 * things a lot slower. The workaround is to disable the "automatic" image
+ 	 * format.
+ 	 */
+-	if (OS.isBigSurOrLater ())
++	if (OS.isBigSurOrLater ()) {
+ 		configureSystemOption ("NSViewUsesAutomaticLayerBackingStores", false);
++	}
++
++	/*
++	 * Bug 578171: There is new code in macOS 12 that remembers which
++	 * Shell was active before menu popup was shown and tries to
++	 * re-activate after menu popup is closed. Unfortunately there is a
++	 * bug in this code: if window list changes, it activates a wrong
++	 * Shell.
++	 *
++	 * This is a bug on its own, but worse yet, this causes a JVM crash
++	 * because activating a new Shell causes menu bar to reset its
++	 * internal data, which is unexpected to the macOS's menu tracking
++	 * loop.
++	 *
++	 * Both bugs are bugs of macOS itself. The workaround is to disable
++	 * the new macOS 12 behavior.
++	 *
++	 * The condition should be for (macOS >= 12), but it's not possible
++	 * to reliably distinguish 11 from 12, see comment for OS.VERSION.
++	 * That's fine: older macOS don't know this setting and will not
++	 * check for it anyway.
++	 */
++	if (OS.isBigSurOrLater ()) {
++		// The name of the option is misleading. What it really means
++		// is whether '-[NSMenuWindowManagerWindow _setVisible:]' shall
++		// save/restore current key window or not.
++		configureSystemOption ("NSMenuWindowManagerWindowShouldSetVisible", true);
++	}
+ }
+ 
+ /**

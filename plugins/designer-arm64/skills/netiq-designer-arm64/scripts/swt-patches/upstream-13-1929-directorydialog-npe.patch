@@ -1,0 +1,17 @@
+Backport from upstream SWT (eclipse-platform/eclipse.platform.swt) to 3.116.100:
+Issue 1929 - NPE in DirectoryDialog
+https://github.com/eclipse-platform/eclipse.platform.swt/commit/1989d41fc4
+
+diff --git a/org/eclipse/swt/widgets/DirectoryDialog.java b/org/eclipse/swt/widgets/DirectoryDialog.java
+index 5098bf8..7ab961e 100644
+--- a/org/eclipse/swt/widgets/DirectoryDialog.java
++++ b/org/eclipse/swt/widgets/DirectoryDialog.java
+@@ -162,7 +162,7 @@ public String open () {
+ 	directoryPath = null;
+ 	panel = NSOpenPanel.openPanel();
+ 	if (panel == null) {
+-		return null;
++		throw new SWTException(SWT.ERROR_INVALID_RETURN_VALUE);
+ 	}
+ 
+ 	callback_performKeyEquivalent = new Callback(this, "_performKeyEquivalent", 3);

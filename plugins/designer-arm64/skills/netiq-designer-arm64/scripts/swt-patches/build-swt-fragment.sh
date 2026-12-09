@@ -20,12 +20,15 @@
 # The original fragment is only read.
 
 set -euo pipefail
+# macOS tools first: GNU versions from Homebrew (e.g. coreutils gnubin) behave
+# differently, e.g. GNU cp copies "dir/" itself instead of its contents
+export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 
 SWT_VER="3.116.100"
 SWT_QUAL="v20210602-2209"
 SWT_SRC_URL="https://repo1.maven.org/maven2/org/eclipse/platform/org.eclipse.swt.cocoa.macosx.aarch64/$SWT_VER/org.eclipse.swt.cocoa.macosx.aarch64-$SWT_VER-sources.jar"
 SWT_SRC_SHA256="b2abfb01a1730f175e9e67bfa70adf3ca0df607c03226573eac197cc8999ada4"
-PATCH_TAG="fixes2"
+PATCH_TAG="fixes5"
 NEW_VER="$SWT_VER.$SWT_QUAL-$PATCH_TAG"
 
 die()  { echo "ERROR: $*" >&2; exit 1; }
@@ -78,11 +81,17 @@ info "Building fragment $NEW_VER"
 mkdir -p "$TMP/frag"
 unzip -q "$FRAG_JAR" -d "$TMP/frag"
 # Every new class must replace an existing one, otherwise the patch doesn't
-# match the binary jar (new inner classes, for example, aren't expected here)
+# match the binary jar. Exception: a new inner class (e.g. an anonymous class a
+# backported fix adds) of a class that was compiled here as well.
 (cd "$TMP/classes" && find . -name '*.class') | while IFS= read -r c; do
-  [ -f "$TMP/frag/$c" ] || die "Class missing in the original fragment: $c"
+  [ -f "$TMP/frag/$c" ] && continue
+  outer="${c%%\$*}.class"
+  case "$c" in
+    *'$'*) [ -f "$TMP/classes/$outer" ] && { info "New inner class: $c"; continue; } ;;
+  esac
+  die "Class missing in the original fragment: $c"
 done
-cp -R "$TMP/classes/" "$TMP/frag/"
+cp -R "$TMP/classes/." "$TMP/frag/"
 # Remove the signature, keep the main manifest section with the new version
 rm -f "$TMP"/frag/META-INF/*.SF "$TMP"/frag/META-INF/*.RSA "$TMP"/frag/META-INF/*.DSA "$TMP"/frag/META-INF/*.EC
 tr -d '\r' < "$TMP/frag/META-INF/MANIFEST.MF" > "$TMP/manifest.orig"
@@ -96,4 +105,10 @@ OUT_JAR="$(cd "$OUT" && pwd)/org.eclipse.swt.cocoa.macosx.aarch64_$NEW_VER.jar"
 rm -f "$OUT_JAR"
 (cd "$TMP/frag" && zip -q -X "$OUT_JAR" META-INF/MANIFEST.MF \
    && zip -q -X -r "$OUT_JAR" . -x META-INF/MANIFEST.MF) || die "zip failed"
+# Every compiled class must be in the jar at its package path, unchanged
+# (a wrong copy once put them under classes/, where nothing loads them)
+(cd "$TMP/classes" && find . -name '*.class' | sed 's#^\./##') | while IFS= read -r c; do
+  [ "$(unzip -p "$OUT_JAR" "$c" 2>/dev/null | shasum | cut -d' ' -f1)" = "$(shasum < "$TMP/classes/$c" | cut -d' ' -f1)" ] \
+    || die "Patched class not in the jar at its package path: $c"
+done
 info "Done: $OUT_JAR"
