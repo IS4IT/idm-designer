@@ -20,6 +20,9 @@
 # The original fragment is only read.
 
 set -euo pipefail
+# macOS tools first: GNU versions from Homebrew (e.g. coreutils gnubin) behave
+# differently, e.g. GNU cp copies "dir/" itself instead of its contents
+export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 
 SWT_VER="3.116.100"
 SWT_QUAL="v20210602-2209"
@@ -88,7 +91,7 @@ unzip -q "$FRAG_JAR" -d "$TMP/frag"
   esac
   die "Class missing in the original fragment: $c"
 done
-cp -R "$TMP/classes/" "$TMP/frag/"
+cp -R "$TMP/classes/." "$TMP/frag/"
 # Remove the signature, keep the main manifest section with the new version
 rm -f "$TMP"/frag/META-INF/*.SF "$TMP"/frag/META-INF/*.RSA "$TMP"/frag/META-INF/*.DSA "$TMP"/frag/META-INF/*.EC
 tr -d '\r' < "$TMP/frag/META-INF/MANIFEST.MF" > "$TMP/manifest.orig"
@@ -102,4 +105,10 @@ OUT_JAR="$(cd "$OUT" && pwd)/org.eclipse.swt.cocoa.macosx.aarch64_$NEW_VER.jar"
 rm -f "$OUT_JAR"
 (cd "$TMP/frag" && zip -q -X "$OUT_JAR" META-INF/MANIFEST.MF \
    && zip -q -X -r "$OUT_JAR" . -x META-INF/MANIFEST.MF) || die "zip failed"
+# Every compiled class must be in the jar at its package path, unchanged
+# (a wrong copy once put them under classes/, where nothing loads them)
+(cd "$TMP/classes" && find . -name '*.class' | sed 's#^\./##') | while IFS= read -r c; do
+  [ "$(unzip -p "$OUT_JAR" "$c" 2>/dev/null | shasum | cut -d' ' -f1)" = "$(shasum < "$TMP/classes/$c" | cut -d' ' -f1)" ] \
+    || die "Patched class not in the jar at its package path: $c"
+done
 info "Done: $OUT_JAR"
